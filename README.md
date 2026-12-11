@@ -150,7 +150,13 @@ curl -4 -m 10 -sS -o /dev/null -w '%{http_code}\n' https://api.telegram.org
 python3 -m chef.configure --proxy http://127.0.0.1:10809
 ```
 
-`TELEGRAM_PROXY` هم برای ارسال پیام و هم برای گرفتن آپدیت‌ها استفاده می‌شود. برای `socks5://` بسته `httpx[socks]` لازم است که در `requirements.txt` هست.
+`TELEGRAM_PROXY` هم برای ارسال پیام و هم برای گرفتن آپدیت‌ها استفاده می‌شود. برای `socks5://` بسته `httpx[socks]` لازم است که در `requirements.txt` هست. با `--proxy ""` پاک می‌شود.
+
+اگر پورت پروکسی باز نباشد، خطای `httpx.ConnectError: All connection attempts failed` می‌گیرید؛ اول مطمئن شوید چیزی روی آن پورت گوش می‌دهد:
+
+```bash
+ss -tlnp | grep 10809
+```
 
 اگر DNS سرور با resolver اینترنت IPv6 مشکل دارد (خطای `lookup ... on [2001:4860:4860::8888]:53: i/o timeout`)، `/etc/resolv.conf` را روی IPv4 بگذارید:
 

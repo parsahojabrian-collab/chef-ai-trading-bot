@@ -107,3 +107,8 @@ def test_telegram_proxy_is_accepted(monkeypatch):
 def test_telegram_proxy_needs_a_scheme(monkeypatch):
     with pytest.raises(ValidationError):
         build(monkeypatch, TELEGRAM_PROXY="127.0.0.1:10809")
+
+
+
+def test_empty_telegram_proxy_means_no_proxy(monkeypatch):
+    assert build(monkeypatch, TELEGRAM_PROXY="").telegram_proxy == ""

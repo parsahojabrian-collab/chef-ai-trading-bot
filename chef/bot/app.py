@@ -11,6 +11,7 @@ from typing import Any
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine
 from telegram import Update
+from telegram.error import InvalidToken, NetworkError, TimedOut
 from telegram.ext import Application, ContextTypes
 
 from chef import __version__
@@ -153,8 +154,19 @@ def main() -> int:
 
     application = build_application(settings)
     logger.info("starting CHEF AI %s (env=%s)", __version__, settings.environment)
-    if settings.webhook_enabled:
-        asyncio.run(run_webhook(settings, application))
-    else:
-        application.run_polling(allowed_updates=Update.ALL_TYPES)
+    try:
+        if settings.webhook_enabled:
+            asyncio.run(run_webhook(settings, application))
+        else:
+            application.run_polling(allowed_updates=Update.ALL_TYPES)
+    except InvalidToken:
+        logger.error("Telegram rejected BOT_TOKEN; take the current token from @BotFather")
+        return 2
+    except (NetworkError, TimedOut) as exc:
+        logger.error(
+            "cannot reach api.telegram.org: %s. This host has no working outbound route to Telegram: "
+            "set TELEGRAM_PROXY to a proxy that works here, or run the bot on a host that can reach it.",
+            exc,
+        )
+        return 3
     return 0
