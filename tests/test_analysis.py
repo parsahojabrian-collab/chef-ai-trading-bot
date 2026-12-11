@@ -79,10 +79,10 @@ def test_vwap_of_a_flat_market_is_the_price():
     assert indicators.vwap(candles)[-1] == pytest.approx(100.0)
 
 
-def test_fisher_stays_inside_its_bounds():
+def test_fisher_is_positive_in_an_uptrend_and_its_trigger_lags():
     values, triggers = indicators.fisher(rising(40, 100.0, 1.0))
-    assert values[-1] is not None and triggers[-1] is not None
-    assert -5 <= float(values[-1]) <= 5
+    assert values[-1] is not None and float(values[-1]) > 0
+    assert triggers[-1] == values[-2]
 
 
 def test_macd_stays_aligned_with_the_closes():
