@@ -58,6 +58,21 @@ python -m chef
 | `RATE_LIMIT_PER_MINUTE` | `20` | سقف پیام هر کاربر در دقیقه |
 | `TRADE_EXECUTION_ENABLED` | `false` | در فاز ۱ قفل است؛ `true` باعث خطای راه‌اندازی می‌شود |
 
+## تنظیم .env با یک دستور
+
+بدون باز کردن فایل، همه مقدارها را با یک دستور بنویسید:
+
+```bash
+cd /srv/projects/chef-ai-trading-bot
+python3 -m chef.configure --port 8082 --webhook-url https://chef.example.com --admin-ids 123456789
+```
+
+- فقط کتابخانه استاندارد پایتون لازم است، پس قبل از ساختن venv هم کار می‌کند.
+- اگر `.env` نباشد از `.env.example` ساخته می‌شود؛ کلیدهای داده‌شده جایگزین (یا از کامنت خارج) می‌شوند و بقیه خطوط دست‌نخورده می‌مانند.
+- `WEBHOOK_SECRET` اگر خالی باشد خودکار با `secrets.token_hex(32)` ساخته می‌شود؛ `--rotate-secret` آن را عوض می‌کند.
+- توکن اگر با `--token` داده نشود، با ورودی مخفی پرسیده می‌شود تا در history ترمینال نماند.
+- فایل با دسترسی `600` ذخیره می‌شود. بعد از آن فقط ربات را ری‌استارت کنید؛ وب‌هوک را خودش ثبت می‌کند.
+
 ## دستورهای فاز ۱
 
 | دستور | کار |
@@ -130,6 +145,7 @@ cd cloudflare && nano wrangler.toml && npx wrangler deploy
 ```
 chef/
   config.py           تنظیمات و گاردهای امنیتی
+  configure.py        نوشتن .env با یک دستور
   security.py         حذف راز، بررسی ادمین، rate limit
   logging_setup.py    لاگ با فیلتر راز
   db/                 engine، migrations، queries
