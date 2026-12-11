@@ -118,6 +118,7 @@ cd cloudflare && nano wrangler.toml && npx wrangler deploy
 
 بررسی: `curl -s https://chef.example.com/healthz` باید `{"status":"ok",...}` بدهد و در لاگ سرور «webhook registered» دیده شود.
 
+## امنیت
 
 - کلیدها فقط از environment variable خوانده می‌شوند و هیچ مسیر کدی آن‌ها را چاپ نمی‌کند؛ فیلتر لاگ هر رخداد را قبل از نوشتن پاک می‌کند.
 - سفارش‌گذاری واقعی در فاز ۱ وجود ندارد و روشن‌کردنش خطای راه‌اندازی می‌دهد.
