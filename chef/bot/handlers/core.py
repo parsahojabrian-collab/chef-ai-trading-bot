@@ -39,6 +39,7 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             schema=schema,
             users=users,
             maintenance=maintenance,
+            market=state.market.status() if state.market is not None else None,
         )
     )
 

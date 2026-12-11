@@ -16,7 +16,7 @@ from telegram.ext import Application, ContextTypes
 
 from chef import __version__
 from chef.bot import middleware, texts
-from chef.bot.handlers import admin, core, settings_cmds, unavailable
+from chef.bot.handlers import admin, core, market, settings_cmds, unavailable
 from chef.bot.state import AppState, default_setting_values, get_state
 from chef.config import Settings
 from chef.constants import STATE_KEY
@@ -24,6 +24,7 @@ from chef.db import repo
 from chef.db.engine import create_engine, create_session_factory
 from chef.db.migrations import run_migrations
 from chef.logging_setup import setup_logging
+from chef.market import BinanceFuturesClient, MarketDataService
 from chef.security import RateLimiter
 from chef.services.http_server import HttpServer
 from chef.services.runtime import Runtime
@@ -50,9 +51,20 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
         builder = builder.updater(None)
     application = builder.build()
     application.bot_data[STATE_KEY] = state
+    state.market = MarketDataService(
+        client=BinanceFuturesClient(
+            base_url=settings.market_base_url,
+            timeout=settings.market_timeout_seconds,
+            proxy=settings.market_proxy_url or None,
+            max_weight_1m=settings.market_max_weight_1m,
+        ),
+        session_factory=state.session_factory,
+        max_age_seconds=settings.market_snapshot_max_age_seconds,
+    )
 
     middleware.register(application)
     core.register(application)
+    market.register(application)
     settings_cmds.register(application)
     admin.register(application)
     unavailable.register(application)
@@ -101,6 +113,8 @@ async def post_shutdown(application: Application) -> None:
     state = get_state(application)
     if state.http is not None:
         await state.http.stop()
+    if state.market is not None:
+        await state.market.close()
     await state.engine.dispose()
 
 

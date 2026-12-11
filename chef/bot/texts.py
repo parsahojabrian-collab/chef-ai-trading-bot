@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from datetime import datetime, timezone
 from typing import Any
 
 from chef.config import Settings
@@ -18,8 +19,7 @@ MAINTENANCE_USER = "سیستم موقتاً در حالت تعمیر است. ل�
 GENERIC_ERROR = "خطایی در پردازش درخواست رخ داد. جزئیات در لاگ سرور ثبت شد؛ دوباره تلاش کن."
 UNKNOWN_COMMAND = "این دستور را نمی‌شناسم. فهرست دستورها: /help"
 
-ENGINES = (
-    "داده بازار: فاز ۲ — متصل نیست",
+ENGINE_LINES = (
     "تحلیل تکنیکال و ساختار: فاز ۳ — ساخته نشده",
     "مشتقات و نقدینگی: فاز ۴ — ساخته نشده",
     "موتور سیگنال: فاز ۵ — ساخته نشده",
@@ -31,13 +31,26 @@ ENGINES = (
 )
 
 
+def engines(market_status: Mapping[str, Any] | None) -> list[str]:
+    """One line per engine. «فعال» only when the engine really answered."""
+    if market_status is None:
+        market_line = "داده بازار: فاز ۲ — پیکربندی نشده"
+    elif market_status.get("ok"):
+        last_ok = market_status.get("last_ok_ms")
+        when = _format_ms(int(last_ok)) if last_ok else "بدون زمان"
+        market_line = f"داده بازار: فاز ۲ — فعال (آخرین داده: {when})"
+    else:
+        market_line = f"داده بازار: فاز ۲ — خطا: {market_status.get('last_error') or 'نامشخص'}"
+    return [market_line, *ENGINE_LINES]
+
+
 def welcome(name: str | None = None) -> str:
     who = f" {name}" if name else ""
     return (
         f"سلام{who}.\n"
         "من CHEF AI هستم؛ دستیار تحلیل بازار ارزهای دیجیتال.\n\n"
-        "نسخه فعلی فاز ۱ است: زیرساخت ربات، مدیریت کاربر، تنظیمات و قواعد ریسک فعال شده‌اند. "
-        "موتورهای داده بازار از فاز ۲ اضافه می‌شوند، پس تا آن زمان هیچ قیمت، سیگنال یا آماری تولید نمی‌کنم.\n\n"
+        "نسخه فعلی: فاز ۱ (زیرساخت، کاربر، تنظیمات، ریسک) و فاز ۲ (داده بازار Binance USD-M) فعال است. "
+        "تحلیل و سیگنال از فاز ۳ شروع می‌شود، پس هیچ ستاپ یا سیگنالی تولید نمی‌کنم.\n\n"
         "/help راهنما\n"
         "/status وضعیت سیستم\n"
         "/settings تنظیمات شما"
@@ -47,17 +60,20 @@ def welcome(name: str | None = None) -> str:
 def help_text(settings: Settings) -> str:
     return (
         "راهنمای CHEF AI\n\n"
-        "دستورهای فعال در فاز ۱:\n"
+        "دستورهای فعال:\n"
         "/start شروع\n"
         "/help همین راهنما\n"
         "/status وضعیت سیستم و موتورها\n"
         "/settings نمایش تنظیمات شما\n"
+        "/market نمای بازار USD-M از Binance\n"
+        "/btc و /eth قیمت و فاندینگ و OI بیت‌کوین و اتریوم\n"
+        "/analyze BTCUSDT داده یک ارز مشخص\n"
         f"/risk 0.5 درصد ریسک هر معامله (سقف {settings.max_risk_per_trade:g}٪ سرمایه)\n"
         f"/leverage 3 اهرم (سقف {settings.default_max_leverage} برابر)\n"
         "/balance 1000 ثبت موجودی حساب (اختیاری) و /balance clear برای حذف\n"
         "/admin پنل مدیریت (فقط ادمین)\n\n"
         "دستورهایی که در فازهای بعدی فعال می‌شوند:\n"
-        "/market /scan /signals /performance /analyze /btc /eth /news /watchlist /position /history\n\n"
+        "/scan /signals /performance /news /watchlist /position /history\n\n"
         "قاعده ثابت: بدون داده معتبر و تأیید کافی سیگنالی صادر نمی‌شود و پاسخ درست «معامله نکن» است."
     )
 
@@ -70,6 +86,7 @@ def status_text(
     schema: int,
     users: int,
     maintenance: bool,
+    market: Mapping[str, Any] | None = None,
 ) -> str:
     lines = [
         "وضعیت CHEF AI",
@@ -83,7 +100,7 @@ def status_text(
         "",
         "موتورها:",
     ]
-    lines.extend(f"- {line}" for line in ENGINES)
+    lines.extend(f"- {line}" for line in engines(market))
     if runtime.last_error:
         lines.extend(("", f"آخرین خطای ثبت‌شده: {runtime.last_error}"))
     lines.extend(("", "وضعیت هر موتور فقط وقتی «فعال» می‌شود که واقعاً کار کند."))
@@ -160,3 +177,125 @@ def _format_time(value: Any) -> str:
     if hasattr(value, "strftime"):
         return value.strftime("%Y-%m-%d %H:%M")
     return str(value)[:16]
+
+
+
+def market_unavailable(reason: str) -> str:
+    return (
+        "داده بازار در دسترس نیست، پس هیچ عددی نشان نمی‌دهم.\n"
+        f"دلیل: {reason}\n"
+        "داده قدیمی یا حدسی جای داده زنده را نمی‌گیرد."
+    )
+
+
+def market_overview(rows: Sequence[Any], *, fetched_at_ms: int) -> str:
+    if not rows:
+        return market_unavailable("پاسخ صرافی خالی بود")
+    lines = [
+        "نمای بازار USD-M (مرتب بر اساس حجم ۲۴ ساعته)",
+        f"زمان دریافت داده: {_format_ms(fetched_at_ms)}",
+        "",
+    ]
+    for row in rows:
+        lines.append(
+            f"{row.symbol}: {_price(row.mark_price)} | "
+            f"{_pct(row.price_change_pct_24h)} | "
+            f"فاندینگ {_funding(row.funding_rate)} | "
+            f"حجم {_volume(row.quote_volume_24h)}"
+        )
+    lines.extend(("", "این‌ها داده خام صرافی‌اند، نه سیگنال. تحلیل ساختار در فاز ۳ و ستاپ در فاز ۵."))
+    return "\n".join(lines)
+
+
+def market_asset(row: Any, candles: Sequence[Any]) -> str:
+    lines = [
+        f"{row.symbol} — داده Binance USD-M",
+        f"زمان دریافت: {_format_ms(row.fetched_at_ms)}",
+        f"مارک پرایس: {_price(row.mark_price)}",
+        f"آخرین قیمت: {_price(row.last_price)}",
+        f"تغییر ۲۴ ساعته: {_pct(row.price_change_pct_24h)}",
+        f"حجم ۲۴ ساعته: {_volume(row.quote_volume_24h)}",
+        f"فاندینگ: {_funding(row.funding_rate)} (بعدی: {_format_ms(row.next_funding_time_ms)})",
+        f"Open Interest: {_count(row.open_interest)}",
+        f"خرید/فروش: {_price(row.bid)} / {_price(row.ask)} (اسپرد {_pct(row.spread_pct)})",
+    ]
+    last = candles[-1] if candles else None
+    if last is not None:
+        lines.append(
+            f"آخرین کندل بسته‌شده: باز {_price(last.open)}، بسته {_price(last.close)}، "
+            f"زمان بسته‌شدن {_format_ms(last.close_time_ms)}"
+        )
+    else:
+        lines.append("کندل بسته‌شده‌ای دریافت نشد.")
+    lines.extend(("", "این‌ها داده‌اند، نه سیگنال؛ تحلیل روند در فاز ۳ و ستاپ در فاز ۵."))
+    return "\n".join(lines)
+
+
+def market_analysis(symbol: str, info: Any, row: Any, candles: Sequence[Any]) -> str:
+    lines = [
+        f"داده بازار {symbol}",
+        f"زمان دریافت: {_format_ms(row.fetched_at_ms)}",
+        f"مارک پرایس: {_price(row.mark_price)} | آخرین: {_price(row.last_price)}",
+        f"تغییر ۲۴ ساعته: {_pct(row.price_change_pct_24h)} | حجم: {_volume(row.quote_volume_24h)}",
+        f"فاندینگ: {_funding(row.funding_rate)} | Open Interest: {_count(row.open_interest)}",
+        f"اسپرد: {_pct(row.spread_pct)}",
+        f"قرارداد: {info.contract_type} | وضعیت: {info.status}",
+        f"دقت قیمت: {info.price_precision} رقم | گام حجم: {_price(info.step_size)} | "
+        f"حداقل سفارش: {_price(info.min_notional)}",
+    ]
+    if candles:
+        lines.append("کندل‌های ۴ ساعته بسته‌شده (قدیم به جدید):")
+        lines.extend(
+            f"- بسته {_price(candle.close)} | حجم {_volume(candle.volume)} | {_format_ms(candle.close_time_ms)}"
+            for candle in candles[-3:]
+        )
+    else:
+        lines.append("کندل بسته‌شده‌ای دریافت نشد.")
+    lines.extend(
+        (
+            "",
+            "این خروجی فقط داده صرافی است. سیگنال، ساختار و R:R در فازهای ۳ تا ۶ ساخته می‌شوند.",
+        )
+    )
+    return "\n".join(lines)
+
+
+def _format_ms(value: int | None) -> str:
+    if not value:
+        return "نامشخص"
+    stamp = datetime.fromtimestamp(value / 1000, tz=timezone.utc)
+    return stamp.strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _price(value: float | None) -> str:
+    if value is None:
+        return "—"
+    if abs(value) >= 1000:
+        return f"{value:,.2f}"
+    if abs(value) >= 1:
+        return f"{value:,.4f}"
+    return f"{value:.8f}"
+
+
+def _pct(value: float | None) -> str:
+    return "—" if value is None else f"{value:+.2f}٪"
+
+
+def _funding(value: float | None) -> str:
+    return "—" if value is None else f"{value * 100:+.4f}٪"
+
+
+def _count(value: float | None) -> str:
+    return "—" if value is None else f"{value:,.2f}"
+
+
+def _volume(value: float | None) -> str:
+    if value is None:
+        return "—"
+    if value >= 1_000_000_000:
+        return f"{value / 1_000_000_000:.2f}B"
+    if value >= 1_000_000:
+        return f"{value / 1_000_000:.2f}M"
+    if value >= 1_000:
+        return f"{value / 1_000:.2f}K"
+    return f"{value:,.0f}"

@@ -10,6 +10,7 @@ from telegram.ext import Application
 
 from chef.config import Settings
 from chef.constants import STATE_KEY
+from chef.market import MarketDataService
 from chef.security import RateLimiter
 from chef.services.http_server import HttpServer
 from chef.services.runtime import Runtime
@@ -24,6 +25,7 @@ class AppState:
     limiter: RateLimiter
     setting_defaults: dict[str, Any]
     http: HttpServer | None = field(default=None)
+    market: MarketDataService | None = field(default=None)
 
 
 def default_setting_values(settings: Settings) -> dict[str, Any]:

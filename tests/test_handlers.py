@@ -184,7 +184,7 @@ async def test_status_reports_engines_honestly(state):
     update, message = make_update()
     await core.status_command(update, make_context(state))
     text = message.sent[0]
-    assert "فاز ۲ — متصل نیست" in text
+    assert "فاز ۲ — پیکربندی نشده" in text
     assert "سفارش‌گذاری واقعی: قفل" in text
 
 

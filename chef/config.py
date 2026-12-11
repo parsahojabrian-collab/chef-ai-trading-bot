@@ -29,6 +29,14 @@ class Settings(BaseSettings):
     # Outbound proxy for Telegram calls, for hosts that cannot reach api.telegram.org directly.
     telegram_proxy: str = ""
 
+    # Phase 2: Binance USD-M Futures public market data.
+    market_base_url: str = "https://fapi.binance.com"
+    market_proxy: str = ""
+    market_timeout_seconds: float = Field(8.0, gt=0, le=30)
+    market_max_weight_1m: int = Field(1200, ge=100, le=2400)
+    market_snapshot_max_age_seconds: int = Field(60, ge=5, le=600)
+    market_top_symbols: int = Field(8, ge=3, le=20)
+
     # Webhook mode: set the public https address (the Cloudflare Worker) and a secret.
     # Left empty the bot uses long polling instead.
     webhook_base_url: str = ""
@@ -86,13 +94,21 @@ class Settings(BaseSettings):
             raise ValueError("WEBHOOK_SECRET must be 1-256 characters of A-Z, a-z, 0-9, _ or -")
         return secret
 
-    @field_validator("telegram_proxy")
+    @field_validator("telegram_proxy", "market_proxy")
     @classmethod
     def _check_proxy(cls, value: str) -> str:
         proxy = value.strip()
         if proxy and not re.match(r"^(https?|socks5h?)://", proxy):
-            raise ValueError("TELEGRAM_PROXY must start with http://, https://, socks5:// or socks5h://")
+            raise ValueError("a proxy must start with http://, https://, socks5:// or socks5h://")
         return proxy
+
+    @field_validator("market_base_url")
+    @classmethod
+    def _check_market_base_url(cls, value: str) -> str:
+        url = value.strip().rstrip("/")
+        if not url.startswith("https://"):
+            raise ValueError("MARKET_BASE_URL must be an https address")
+        return url
 
     @model_validator(mode="after")
     def _guardrails(self) -> "Settings":
@@ -119,3 +135,7 @@ class Settings(BaseSettings):
     @property
     def webhook_url(self) -> str:
         return f"{self.webhook_base_url}{self.webhook_path}"
+
+    @property
+    def market_proxy_url(self) -> str:
+        return self.market_proxy or self.telegram_proxy

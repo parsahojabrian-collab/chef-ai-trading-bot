@@ -112,3 +112,19 @@ def test_telegram_proxy_needs_a_scheme(monkeypatch):
 
 def test_empty_telegram_proxy_means_no_proxy(monkeypatch):
     assert build(monkeypatch, TELEGRAM_PROXY="").telegram_proxy == ""
+
+
+
+def test_market_base_url_must_be_https(monkeypatch):
+    with pytest.raises(ValidationError):
+        build(monkeypatch, MARKET_BASE_URL="http://fapi.binance.com")
+
+
+def test_market_proxy_falls_back_to_the_telegram_proxy(monkeypatch):
+    settings = build(monkeypatch, TELEGRAM_PROXY="http://127.0.0.1:20171")
+    assert settings.market_proxy_url == "http://127.0.0.1:20171"
+
+
+def test_market_proxy_can_be_set_on_its_own(monkeypatch):
+    settings = build(monkeypatch, MARKET_PROXY="socks5://127.0.0.1:20170")
+    assert settings.market_proxy_url == "socks5://127.0.0.1:20170"

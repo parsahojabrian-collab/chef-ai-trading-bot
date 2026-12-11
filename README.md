@@ -18,7 +18,7 @@
 | Health endpoint برای Render | فعال |
 | اجرا روی سرور (polling با پروکسی خروجی) | تست شد |
 | اتصال webhook از طریق Cloudflare Worker | کد آماده، دیپلوی‌نشده |
-| داده بازار (Binance) | فاز ۲ |
+| داده بازار (Binance USD-M، فقط داده عمومی) | فعال |
 | موتورهای تحلیل، سیگنال، ریسک، اخبار، بک‌تست، اسکن و تحلیل‌گر | فازهای ۳ تا ۱۰ |
 
 ## پیش‌نیاز
@@ -52,6 +52,12 @@ python -m chef
 | `WEBHOOK_PATH` | `/telegram/webhook` | مسیر دریافت آپدیت‌ها |
 | `WEBHOOK_SECRET` | خالی | رشته `A-Za-z0-9_-` تا ۲۵۶ کاراکتر؛ همراه با `setWebhook` ثبت می‌شود |
 | `TELEGRAM_PROXY` | خالی | پروکسی خروجی برای تماس با تلگرام (`http://`, `socks5://`) |
+| `MARKET_BASE_URL` | `https://fapi.binance.com` | آدرس داده عمومی USD-M Futures |
+| `MARKET_PROXY` | خالی | پروکسی برای Binance؛ خالی یعنی همان `TELEGRAM_PROXY` |
+| `MARKET_TIMEOUT_SECONDS` | `8` | مهلت هر درخواست بازار |
+| `MARKET_MAX_WEIGHT_1M` | `1200` | سقف وزن مصرفی در دقیقه |
+| `MARKET_SNAPSHOT_MAX_AGE_SECONDS` | `60` | حداکثر سن داده‌ای که «زنده» حساب می‌شود |
+| `MARKET_TOP_SYMBOLS` | `8` | تعداد ارزهای `/market` |
 | `RISK_PER_TRADE_DEFAULT` | `0.5` | ریسک پیش‌فرض هر معامله (درصد سرمایه) |
 | `MAX_RISK_PER_TRADE` | `1.0` | سقف قابل تنظیم ریسک |
 | `DEFAULT_MAX_LEVERAGE` | `5` | سقف اهرم |
@@ -88,10 +94,22 @@ python3 -m chef.configure --port 8082 --webhook-url https://chef.example.com --a
 | `/risk 0.5` | درصد ریسک هر معامله |
 | `/leverage 3` | اهرم (سقف ۵) |
 | `/balance 1000` یا `/balance clear` | ثبت یا حذف موجودی برای محاسبه حجم در فاز ۶ |
+| `/market` | نمای بازار USD-M از Binance، مرتب بر حجم ۲۴ ساعته |
+| `/btc` و `/eth` | قیمت، فاندینگ، Open Interest و کندل ۴ ساعته بیت‌کوین و اتریوم |
+| `/analyze BTCUSDT` | داده یک قرارداد USD-M همراه با گام حجم و حداقل سفارش |
 | `/admin` | پنل مدیریت (فقط `ADMIN_IDS`) |
 | `/maintenance on` / `off` | توقف اضطراری پاسخ‌دهی به کاربران عادی |
 
-`/market /scan /signals /performance /analyze /btc /eth /news /watchlist /position /history` ثبت شده‌اند و هر کدام با ذکر فاز و دلیل، اعلام می‌کنند که هنوز پیاده‌سازی نشده‌اند.
+`/scan /signals /performance /news /watchlist /position /history` ثبت شده‌اند و هر کدام با ذکر فاز و دلیل، اعلام می‌کنند که هنوز پیاده‌سازی نشده‌اند.
+
+## فاز ۲: موتور داده بازار
+
+- منبع: فقط endpointهای عمومی `fapi.binance.com` (بدون کلید و بدون سفارش).
+- داده‌ها: mark/index price، آخرین قیمت، ۲۴ ساعته، فاندینگ و زمان فاندینگ بعدی، Open Interest، بهترین خرید/فروش و اسپرد، کندل‌های 1m/5m/15m/1h/4h/1d و اطلاعات نماد (tickSize، stepSize، حداقل سفارش).
+- هر پاسخ با «زمان دریافت» نمایش داده می‌شود و کندل باز (ناقص) هرگز به‌جای کندل بسته استفاده نمی‌شود.
+- داده در دیتابیس ذخیره می‌شود: `market_candles`، `market_snapshots`، `market_symbols` و `market_fetch_log` (زمان‌ها به میلی‌ثانیه epoch).
+- اگر صرافی جواب ندهد (۴۵۱ برای محدودیت منطقه، ۴۲۹ برای rate limit، timeout)، ربات به‌جای عدد قدیمی می‌گوید «داده بازار در دسترس نیست».
+- قیمت و فاندینگ صرافی «تحلیل» نیست: ساختار در فاز ۳، سیگنال در فاز ۵ و حجم معامله در فاز ۶ ساخته می‌شوند. لیکوییدیشن هم endpoint عمومی REST ندارد و فعلاً در دسترس نیست.
 
 ## دیتابیس
 

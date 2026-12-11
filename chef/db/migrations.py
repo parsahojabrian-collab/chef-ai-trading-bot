@@ -62,6 +62,77 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX IF NOT EXISTS idx_audit_events_created_at ON audit_events (created_at)",
         ),
     ),
+    (
+        2,
+        (
+            """
+            CREATE TABLE IF NOT EXISTS market_symbols (
+                symbol TEXT PRIMARY KEY,
+                base_asset TEXT,
+                quote_asset TEXT,
+                contract_type TEXT,
+                status TEXT,
+                price_precision INTEGER,
+                quantity_precision INTEGER,
+                min_notional DOUBLE PRECISION,
+                tick_size DOUBLE PRECISION,
+                step_size DOUBLE PRECISION,
+                updated_at_ms BIGINT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS market_candles (
+                symbol TEXT NOT NULL,
+                interval TEXT NOT NULL,
+                open_time_ms BIGINT NOT NULL,
+                close_time_ms BIGINT NOT NULL,
+                open DOUBLE PRECISION NOT NULL,
+                high DOUBLE PRECISION NOT NULL,
+                low DOUBLE PRECISION NOT NULL,
+                close DOUBLE PRECISION NOT NULL,
+                volume DOUBLE PRECISION NOT NULL,
+                quote_volume DOUBLE PRECISION,
+                trades INTEGER,
+                closed BOOLEAN NOT NULL,
+                fetched_at_ms BIGINT NOT NULL,
+                PRIMARY KEY (symbol, interval, open_time_ms)
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_market_candles_lookup ON market_candles (symbol, interval, open_time_ms)",
+            """
+            CREATE TABLE IF NOT EXISTS market_snapshots (
+                id TEXT PRIMARY KEY,
+                symbol TEXT NOT NULL,
+                mark_price DOUBLE PRECISION,
+                index_price DOUBLE PRECISION,
+                last_price DOUBLE PRECISION,
+                price_change_pct_24h DOUBLE PRECISION,
+                quote_volume_24h DOUBLE PRECISION,
+                funding_rate DOUBLE PRECISION,
+                next_funding_time_ms BIGINT,
+                open_interest DOUBLE PRECISION,
+                bid DOUBLE PRECISION,
+                ask DOUBLE PRECISION,
+                spread_pct DOUBLE PRECISION,
+                fetched_at_ms BIGINT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_market_snapshots_symbol ON market_snapshots (symbol, fetched_at_ms)",
+            """
+            CREATE TABLE IF NOT EXISTS market_fetch_log (
+                id TEXT PRIMARY KEY,
+                endpoint TEXT NOT NULL,
+                symbol TEXT,
+                ok BOOLEAN NOT NULL,
+                status INTEGER,
+                weight_used INTEGER,
+                latency_ms INTEGER,
+                detail TEXT,
+                created_at_ms BIGINT NOT NULL
+            )
+            """,
+        ),
+    ),
 )
 
 
