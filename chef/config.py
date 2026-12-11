@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./chef.db"
     environment: str = "development"
     log_level: str = "INFO"
-    port: int = Field(8080, ge=1, le=65535)
+    port: int = Field(8082, ge=1, le=65535)
 
     risk_per_trade_default: float = Field(0.5, gt=0, le=1.0)
     max_risk_per_trade: float = Field(1.0, gt=0, le=1.0)

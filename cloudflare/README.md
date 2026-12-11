@@ -5,7 +5,7 @@
 ## پیش‌نیاز
 
 - دامنه‌ای که zone آن در Cloudflare است.
-- دسترسی سرور به origin: یا Cloudflare Tunnel روی سرور (`cloudflared`) با یک hostname مثل `chef-origin.example.com` که به `http://localhost:8080` می‌رود، یا آدرس عمومی سرور.
+- دسترسی سرور به origin: یا Cloudflare Tunnel روی سرور (`cloudflared`) با یک hostname مثل `chef-origin.example.com` که به `http://localhost:8082` می‌رود، یا آدرس عمومی سرور.
 
 ## مرحله ۱: ربات
 
@@ -15,7 +15,7 @@
 WEBHOOK_BASE_URL=https://chef.example.com
 WEBHOOK_PATH=/telegram/webhook
 WEBHOOK_SECRET=<openssl rand -hex 32>
-PORT=8080
+PORT=8082
 ```
 
 `WEBHOOK_SECRET` را با `openssl rand -hex 32` بسازید. ربات خودش هنگام بالا آمدن `setWebhook` را با همین secret انجام می‌دهد؛ لازم نیست دستی به Bot API درخواست بزنید.

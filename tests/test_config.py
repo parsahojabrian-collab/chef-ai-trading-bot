@@ -90,3 +90,9 @@ def test_webhook_secret_rejects_illegal_characters(monkeypatch):
 
 def test_polling_is_the_default(monkeypatch):
     assert build(monkeypatch).webhook_enabled is False
+
+
+
+def test_default_http_port(monkeypatch):
+    # 8080 and 8081 belong to the other services on the same server.
+    assert build(monkeypatch).port == 8082

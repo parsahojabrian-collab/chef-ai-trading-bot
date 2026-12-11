@@ -35,7 +35,7 @@ cp .env.example .env      # BOT_TOKEN و در صورت نیاز ADMIN_IDS را �
 python -m chef
 ```
 
-ربات با polling راه می‌افتد و در `http://localhost:8080/healthz` وضعیت و اتصال دیتابیس را برمی‌گرداند.
+ربات با polling راه می‌افتد و در `http://localhost:8082/healthz` وضعیت و اتصال دیتابیس را برمی‌گرداند.
 
 ## متغیرهای محیطی
 
@@ -46,7 +46,7 @@ python -m chef
 | `DATABASE_URL` | `sqlite+aiosqlite:///./chef.db` | `postgres://` به‌طور خودکار به درایور asyncpg تبدیل می‌شود |
 | `ENVIRONMENT` | `development` | `production` برای هشدارهای سخت‌گیرانه |
 | `LOG_LEVEL` | `INFO` | سطح لاگ |
-| `PORT` | `8080` | پورت HTTP سرور (health و webhook) |
+| `PORT` | `8082` | پورت HTTP سرور (health و webhook) |
 | `WEBHOOK_BASE_URL` | خالی | آدرس https عمومی که تلگرام می‌بیند؛ خالی یعنی حالت polling |
 | `WEBHOOK_PATH` | `/telegram/webhook` | مسیر دریافت آپدیت‌ها |
 | `WEBHOOK_SECRET` | خالی | رشته `A-Za-z0-9_-` تا ۲۵۶ کاراکتر؛ همراه با `setWebhook` ثبت می‌شود |
@@ -107,7 +107,7 @@ openssl rand -hex 32          # WEBHOOK_SECRET
 WEBHOOK_BASE_URL=https://chef.example.com
 WEBHOOK_PATH=/telegram/webhook
 WEBHOOK_SECRET=<همان مقدار تصادفی>
-PORT=8080
+PORT=8082
 ```
 
 سپس ورکر را دیپلوی کنید (جزئیات: [cloudflare/README.md](cloudflare/README.md)):
