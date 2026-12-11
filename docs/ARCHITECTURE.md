@@ -21,8 +21,8 @@
 | 2 | Market Data Engine | ۲ | ساخته شد: `/fapi/v1/{time,exchangeInfo,klines,premiumIndex,openInterest,ticker/bookTicker,ticker/24hr}`، ذخیره در چهار جدول بازار |
 | 3 | Data Validation Engine | ۲ | ساخته شد: dedupe، gap، کندل ناقص، پنجره تازگی در `chef/market/validation.py` |
 | 4 | Market Scanner | ۹ | نیست |
-| 5 | Technical Analysis Engine | ۳ | نیست |
-| 6 | Market Structure Engine | ۳ | نیست |
+| 5 | Technical Analysis Engine | ۳ | ساخته شد: EMA، RSI، MACD، ATR، VWAP پنجره، Fisher در `chef/analysis/indicators.py` |
+| 6 | Market Structure Engine | ۳ | ساخته شد: سوئینگ، HH/HL، BOS/CHoCH، S/R، OB، FVG، Sweep، Fakeout، چارچوب چند تایم‌فریم |
 | 7 | Derivatives Engine | ۴ | نیست |
 | 8 | Liquidity Engine | ۴ | نیست |
 | 9 | News Engine | ۷ | نیست |
@@ -49,10 +49,11 @@
 4. Backup دیتابیس هنوز روی زیرساخت Render تنظیم نشده است.
 5. صحت مقادیر با صرافی از محیط توسعه تأیید نشد: `fapi.binance.com` از آن موقعیت `HTTP 451` داد. تست‌ها با پاسخ نمونه اجرا می‌شوند.
 
-## مسیر فاز ۳
+## مسیر فاز ۴
 
-1. موتور تحلیل تکنیکال (EMA، RSI، ATR، MACD، VWAP، Fisher) روی کندل‌های بسته‌شده و تأییدشده.
-2. موتور ساختار بازار: HH/HL، LH/LL، BOS، CHoCH، نواحی عرضه/تقاضا، Order Block، FVG.
-3. همبستگی اندیکاتورها: RSI و MACD به‌عنوان یک خانواده، نه دو تأیید مستقل.
-4. ترسیم جهت Daily/4H و ساختار 1H، با نقاط ابطال مشخص.
+1. موتور مشتقات: Open Interest و تغییراتش، Funding، Taker Buy/Sell Volume و CVD از داده‌های عمومی صرافی.
+2. Order Book Imbalance و اسپرد از `/fapi/v1/depth` با محدودیت وزن.
+3. لیکوییدیشن‌های عمومی فقط از استریم `!forceOrder@arr`؛ در نبود استریم، صریح «در دسترس نیست».
+4. بررسی هم‌زمان ساختار قیمت و مشتقات: OI و قیمت فقط در کنار ساختار معنا دارند، نه به‌تنهایی.
+
 
