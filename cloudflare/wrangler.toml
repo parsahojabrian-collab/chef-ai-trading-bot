@@ -1,0 +1,14 @@
+name = "chef-telegram-worker"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Where the bot listens. Use the Cloudflare tunnel hostname of the server
+# (e.g. https://chef-origin.example.com) or a public origin address.
+[vars]
+ORIGIN_URL = "https://chef-origin.example.com"
+WEBHOOK_PATH = "/telegram/webhook"
+
+# Bind the public hostname Telegram calls. Replace with your own zone.
+# [[routes]]
+# pattern = "chef.example.com/*"
+# zone_name = "example.com"

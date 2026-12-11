@@ -16,6 +16,7 @@
 | Rate limit و خطای سراسری | فعال |
 | توقف اضطراری (`/maintenance`) | فعال |
 | Health endpoint برای Render | فعال |
+| اتصال webhook از طریق Cloudflare Worker | فعال |
 | داده بازار (Binance) | فاز ۲ |
 | موتورهای تحلیل، سیگنال، ریسک، اخبار، بک‌تست، اسکن و تحلیل‌گر | فازهای ۳ تا ۱۰ |
 
@@ -45,7 +46,10 @@ python -m chef
 | `DATABASE_URL` | `sqlite+aiosqlite:///./chef.db` | `postgres://` به‌طور خودکار به درایور asyncpg تبدیل می‌شود |
 | `ENVIRONMENT` | `development` | `production` برای هشدارهای سخت‌گیرانه |
 | `LOG_LEVEL` | `INFO` | سطح لاگ |
-| `PORT` | `8080` | پورت health endpoint (Render آن را ست می‌کند) |
+| `PORT` | `8080` | پورت HTTP سرور (health و webhook) |
+| `WEBHOOK_BASE_URL` | خالی | آدرس https عمومی که تلگرام می‌بیند؛ خالی یعنی حالت polling |
+| `WEBHOOK_PATH` | `/telegram/webhook` | مسیر دریافت آپدیت‌ها |
+| `WEBHOOK_SECRET` | خالی | رشته `A-Za-z0-9_-` تا ۲۵۶ کاراکتر؛ همراه با `setWebhook` ثبت می‌شود |
 | `RISK_PER_TRADE_DEFAULT` | `0.5` | ریسک پیش‌فرض هر معامله (درصد سرمایه) |
 | `MAX_RISK_PER_TRADE` | `1.0` | سقف قابل تنظیم ریسک |
 | `DEFAULT_MAX_LEVERAGE` | `5` | سقف اهرم |
@@ -86,7 +90,34 @@ python -m pytest -q
 
 `render.yaml` یک web service و یک PostgreSQL می‌سازد. مقدارهای `BOT_TOKEN` و `ADMIN_IDS` را در داشبورد Render وارد کنید. نکته مهم: پلن free سرویس را بعد از بی‌کاری می‌خواباند و ربات تا بیدار شدن دوباره پاسخ نمی‌دهد؛ برای ربات همیشه‌روشن پلن always-on لازم است.
 
-## امنیت
+## اتصال به تلگرام از طریق Cloudflare
+
+دو حالت اجرا وجود دارد و کد یکی است:
+
+- **polling** (پیش‌فرض): `WEBHOOK_BASE_URL` خالی است و ربات خودش آپدیت‌ها را از تلگرام می‌کشد.
+- **webhook**: `WEBHOOK_BASE_URL` روی آدرس https عمومی (دامنه‌ای که Cloudflare Worker روی آن است) ست می‌شود؛ ربات همان لحظه `setWebhook` را با `WEBHOOK_SECRET` انجام می‌دهد، روی `PORT` یک سرور HTTP بالا می‌آورد و آپدیت‌ها را با بررسی هدر `X-Telegram-Bot-Api-Secret-Token` می‌پذیرد.
+
+```bash
+openssl rand -hex 32          # WEBHOOK_SECRET
+```
+
+در `.env`:
+
+```
+WEBHOOK_BASE_URL=https://chef.example.com
+WEBHOOK_PATH=/telegram/webhook
+WEBHOOK_SECRET=<همان مقدار تصادفی>
+PORT=8080
+```
+
+سپس ورکر را دیپلوی کنید (جزئیات: [cloudflare/README.md](cloudflare/README.md)):
+
+```bash
+cd cloudflare && nano wrangler.toml && npx wrangler deploy
+```
+
+بررسی: `curl -s https://chef.example.com/healthz` باید `{"status":"ok",...}` بدهد و در لاگ سرور «webhook registered» دیده شود.
+
 
 - کلیدها فقط از environment variable خوانده می‌شوند و هیچ مسیر کدی آن‌ها را چاپ نمی‌کند؛ فیلتر لاگ هر رخداد را قبل از نوشتن پاک می‌کند.
 - سفارش‌گذاری واقعی در فاز ۱ وجود ندارد و روشن‌کردنش خطای راه‌اندازی می‌دهد.

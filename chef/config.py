@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -23,6 +25,12 @@ class Settings(BaseSettings):
     daily_loss_limit_pct: float = Field(3.0, gt=0, le=10.0)
 
     rate_limit_per_minute: int = Field(20, ge=1, le=600)
+
+    # Webhook mode: set the public https address (the Cloudflare Worker) and a secret.
+    # Left empty the bot uses long polling instead.
+    webhook_base_url: str = ""
+    webhook_path: str = "/telegram/webhook"
+    webhook_secret: str = ""
 
     # Phase 1 is analysis only. Turning execution on fails startup instead of silently arming a bot.
     trade_execution_enabled: bool = False
@@ -51,12 +59,38 @@ class Settings(BaseSettings):
                 return "postgresql+asyncpg://" + value[len(prefix) :]
         return value
 
+    @field_validator("webhook_base_url")
+    @classmethod
+    def _check_webhook_base_url(cls, value: str) -> str:
+        url = value.strip().rstrip("/")
+        if url and not url.startswith("https://"):
+            raise ValueError("WEBHOOK_BASE_URL must be the https address Telegram can reach")
+        return url
+
+    @field_validator("webhook_path")
+    @classmethod
+    def _check_webhook_path(cls, value: str) -> str:
+        path = value.strip() or "/telegram/webhook"
+        if not path.startswith("/"):
+            raise ValueError("WEBHOOK_PATH must start with /")
+        return path
+
+    @field_validator("webhook_secret")
+    @classmethod
+    def _check_webhook_secret(cls, value: str) -> str:
+        secret = value.strip()
+        if secret and not re.fullmatch(r"[A-Za-z0-9_-]{1,256}", secret):
+            raise ValueError("WEBHOOK_SECRET must be 1-256 characters of A-Z, a-z, 0-9, _ or -")
+        return secret
+
     @model_validator(mode="after")
     def _guardrails(self) -> "Settings":
         if self.trade_execution_enabled:
             raise ValueError("trade_execution_enabled is locked off in phase 1")
         if self.risk_per_trade_default > self.max_risk_per_trade:
             raise ValueError("RISK_PER_TRADE_DEFAULT cannot exceed MAX_RISK_PER_TRADE")
+        if bool(self.webhook_base_url) != bool(self.webhook_secret):
+            raise ValueError("WEBHOOK_BASE_URL and WEBHOOK_SECRET must be set together")
         return self
 
     @property
@@ -66,3 +100,11 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.environment.strip().lower() in {"production", "prod"}
+
+    @property
+    def webhook_enabled(self) -> bool:
+        return bool(self.webhook_base_url)
+
+    @property
+    def webhook_url(self) -> str:
+        return f"{self.webhook_base_url}{self.webhook_path}"

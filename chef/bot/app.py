@@ -1,9 +1,10 @@
-"""Bot wiring: state, handlers, startup migrations, health endpoint, shutdown."""
+"""Bot wiring: state, handlers, startup migrations, the http server and both run modes."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import signal
 import sys
 from typing import Any
 
@@ -23,7 +24,7 @@ from chef.db.engine import create_engine, create_session_factory
 from chef.db.migrations import run_migrations
 from chef.logging_setup import setup_logging
 from chef.security import RateLimiter
-from chef.services.health import HealthServer
+from chef.services.http_server import HttpServer
 from chef.services.runtime import Runtime
 
 logger = logging.getLogger(__name__)
@@ -40,7 +41,11 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
         setting_defaults=default_setting_values(settings),
     )
 
-    application = Application.builder().token(settings.bot_token).build()
+    builder = Application.builder().token(settings.bot_token)
+    if settings.webhook_enabled:
+        # Updates arrive over http; a polling updater would only compete for them.
+        builder = builder.updater(None)
+    application = builder.build()
     application.bot_data[STATE_KEY] = state
 
     middleware.register(application)
@@ -70,17 +75,29 @@ async def post_init(application: Application) -> None:
     await run_migrations(state.engine)
     async with state.session_factory() as session:
         state.runtime.db_ok = await repo.ping(session)
-    state.health = HealthServer(state.settings.port, asyncio.get_running_loop(), _probe(state))
-    state.health.start()
+
+    webhook = state.settings.webhook_enabled
+    state.http = HttpServer(
+        port=state.settings.port,
+        application=application,
+        probe=_probe(state),
+        webhook_path=state.settings.webhook_path if webhook else None,
+        webhook_secret=state.settings.webhook_secret if webhook else None,
+    )
+    await state.http.start()
     logger.info(
-        "CHEF %s ready (env=%s, db_ok=%s)", state.runtime.version, state.settings.environment, state.runtime.db_ok
+        "CHEF %s ready (env=%s, db_ok=%s, mode=%s)",
+        state.runtime.version,
+        state.settings.environment,
+        state.runtime.db_ok,
+        "webhook" if webhook else "polling",
     )
 
 
 async def post_shutdown(application: Application) -> None:
     state = get_state(application)
-    if state.health is not None:
-        state.health.stop()
+    if state.http is not None:
+        await state.http.stop()
     await state.engine.dispose()
 
 
@@ -97,6 +114,29 @@ async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
             logger.debug("could not send the error notice", exc_info=True)
 
 
+async def run_webhook(settings: Settings, application: Application) -> None:
+    """Serve updates over http and register the address with Telegram."""
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for signal_name in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(signal_name, stop.set)
+        except NotImplementedError:  # platform without signal handlers
+            pass
+
+    async with application:
+        await application.start()
+        await application.bot.set_webhook(
+            url=settings.webhook_url,
+            secret_token=settings.webhook_secret,
+            allowed_updates=Update.ALL_TYPES,
+            drop_pending_updates=False,
+        )
+        logger.info("webhook registered: %s", settings.webhook_url)
+        await stop.wait()
+        logger.info("shutdown signal received, closing")
+
+
 def main() -> int:
     try:
         settings = Settings()
@@ -105,11 +145,14 @@ def main() -> int:
         print(f"configuration error:\n{details}", file=sys.stderr)
         return 2
 
-    setup_logging(settings.log_level, secrets=(settings.bot_token,))
+    setup_logging(settings.log_level, secrets=(settings.bot_token, settings.webhook_secret))
     if settings.is_production and settings.database_url.startswith("sqlite"):
         logger.warning("production is running on sqlite; set DATABASE_URL to PostgreSQL")
 
     application = build_application(settings)
     logger.info("starting CHEF AI %s (env=%s)", __version__, settings.environment)
-    application.run_polling(allowed_updates=Update.ALL_TYPES)
+    if settings.webhook_enabled:
+        asyncio.run(run_webhook(settings, application))
+    else:
+        application.run_polling(allowed_updates=Update.ALL_TYPES)
     return 0

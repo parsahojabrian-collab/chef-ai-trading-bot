@@ -59,3 +59,34 @@ def test_risk_default_cannot_exceed_cap(monkeypatch):
 
 def test_local_default_is_sqlite(monkeypatch):
     assert build(monkeypatch).database_url.startswith("sqlite+aiosqlite")
+
+
+
+def test_webhook_needs_a_secret(monkeypatch):
+    with pytest.raises(ValidationError):
+        build(monkeypatch, WEBHOOK_BASE_URL="https://chef.example.com")
+
+
+def test_webhook_secret_needs_a_base_url(monkeypatch):
+    with pytest.raises(ValidationError):
+        build(monkeypatch, WEBHOOK_SECRET="test-secret")
+
+
+def test_webhook_url_is_composed(monkeypatch):
+    settings = build(monkeypatch, WEBHOOK_BASE_URL="https://chef.example.com/", WEBHOOK_SECRET="test-secret")
+    assert settings.webhook_enabled
+    assert settings.webhook_url == "https://chef.example.com/telegram/webhook"
+
+
+def test_webhook_base_url_must_be_https(monkeypatch):
+    with pytest.raises(ValidationError):
+        build(monkeypatch, WEBHOOK_BASE_URL="http://chef.example.com", WEBHOOK_SECRET="test-secret")
+
+
+def test_webhook_secret_rejects_illegal_characters(monkeypatch):
+    with pytest.raises(ValidationError):
+        build(monkeypatch, WEBHOOK_BASE_URL="https://chef.example.com", WEBHOOK_SECRET="bad secret!")
+
+
+def test_polling_is_the_default(monkeypatch):
+    assert build(monkeypatch).webhook_enabled is False
