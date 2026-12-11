@@ -1,0 +1,42 @@
+"""Application state shared by the middlewares and handlers."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from telegram.ext import Application
+
+from chef.config import Settings
+from chef.constants import STATE_KEY
+from chef.security import RateLimiter
+from chef.services.health import HealthServer
+from chef.services.runtime import Runtime
+
+
+@dataclass
+class AppState:
+    settings: Settings
+    engine: AsyncEngine
+    session_factory: async_sessionmaker[AsyncSession]
+    runtime: Runtime
+    limiter: RateLimiter
+    setting_defaults: dict[str, Any]
+    health: HealthServer | None = field(default=None)
+
+
+def default_setting_values(settings: Settings) -> dict[str, Any]:
+    return {
+        "risk_per_trade_pct": settings.risk_per_trade_default,
+        "max_leverage": settings.default_max_leverage,
+        "max_open_positions": settings.max_open_positions,
+        "daily_loss_limit_pct": settings.daily_loss_limit_pct,
+    }
+
+
+def get_state(application: Application) -> AppState:
+    state = application.bot_data.get(STATE_KEY)
+    if not isinstance(state, AppState):
+        raise RuntimeError("application state is not initialised")
+    return state

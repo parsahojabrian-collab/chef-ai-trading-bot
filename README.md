@@ -1,0 +1,112 @@
+# CHEF AI TRADING BOT
+
+سیستم تحلیل بازار و تولید سیگنال برای بازار ارزهای دیجیتال. تحلیل، نه ادعا: هر عدد در خروجی ربات باید از داده واقعی و زمان‌دار بیاید و در نبود داده معتبر، پاسخ «معامله نکن» است.
+
+## وضعیت فعلی: فاز ۱ کامل
+
+فاز ۱ فقط زیرساخت است. موتورهای تحلیل هنوز وجود ندارند و ربات این را صریح اعلام می‌کند؛ هیچ قیمت، سیگنال یا آماری از خودش نمی‌سازد.
+
+| بخش | وضعیت |
+| --- | --- |
+| ربات تلگرام و اتصال امن | فعال |
+| مدیریت کاربر، نقش ادمین | فعال |
+| تنظیمات قابل تغییر (ریسک، اهرم، موجودی) | فعال |
+| دیتابیس PostgreSQL (و SQLite برای توسعه) با مهاجرت نسخه‌دار | فعال |
+| لاگ با حذف خودکار مقادیر حساس | فعال |
+| Rate limit و خطای سراسری | فعال |
+| توقف اضطراری (`/maintenance`) | فعال |
+| Health endpoint برای Render | فعال |
+| داده بازار (Binance) | فاز ۲ |
+| موتورهای تحلیل، سیگنال، ریسک، اخبار، بک‌تست، اسکن و تحلیل‌گر | فازهای ۳ تا ۱۰ |
+
+## پیش‌نیاز
+
+- Python 3.12 یا بالاتر
+- یک توکن ربات از [@BotFather](https://t.me/BotFather)
+- برای تولید: PostgreSQL
+
+## اجرای محلی
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.example .env      # BOT_TOKEN و در صورت نیاز ADMIN_IDS را پر کنید
+python -m chef
+```
+
+ربات با polling راه می‌افتد و در `http://localhost:8080/healthz` وضعیت و اتصال دیتابیس را برمی‌گرداند.
+
+## متغیرهای محیطی
+
+| متغیر | پیش‌فرض | توضیح |
+| --- | --- | --- |
+| `BOT_TOKEN` | — (الزامی) | توکن ربات؛ فقط در environment variable |
+| `ADMIN_IDS` | خالی | آیدی عددی ادمین‌ها، با کاما جدا شده |
+| `DATABASE_URL` | `sqlite+aiosqlite:///./chef.db` | `postgres://` به‌طور خودکار به درایور asyncpg تبدیل می‌شود |
+| `ENVIRONMENT` | `development` | `production` برای هشدارهای سخت‌گیرانه |
+| `LOG_LEVEL` | `INFO` | سطح لاگ |
+| `PORT` | `8080` | پورت health endpoint (Render آن را ست می‌کند) |
+| `RISK_PER_TRADE_DEFAULT` | `0.5` | ریسک پیش‌فرض هر معامله (درصد سرمایه) |
+| `MAX_RISK_PER_TRADE` | `1.0` | سقف قابل تنظیم ریسک |
+| `DEFAULT_MAX_LEVERAGE` | `5` | سقف اهرم |
+| `MAX_OPEN_POSITIONS` | `3` | حداکثر معامله همزمان |
+| `DAILY_LOSS_LIMIT_PCT` | `3` | حد ضرر روزانه |
+| `RATE_LIMIT_PER_MINUTE` | `20` | سقف پیام هر کاربر در دقیقه |
+| `TRADE_EXECUTION_ENABLED` | `false` | در فاز ۱ قفل است؛ `true` باعث خطای راه‌اندازی می‌شود |
+
+## دستورهای فاز ۱
+
+| دستور | کار |
+| --- | --- |
+| `/start` | خوش‌آمد و ثبت کاربر |
+| `/help` | راهنما |
+| `/status` | نسخه، محیط، دیتابیس، تعداد کاربر، وضعیت هر موتور |
+| `/settings` | نمایش تنظیمات |
+| `/risk 0.5` | درصد ریسک هر معامله |
+| `/leverage 3` | اهرم (سقف ۵) |
+| `/balance 1000` یا `/balance clear` | ثبت یا حذف موجودی برای محاسبه حجم در فاز ۶ |
+| `/admin` | پنل مدیریت (فقط `ADMIN_IDS`) |
+| `/maintenance on` / `off` | توقف اضطراری پاسخ‌دهی به کاربران عادی |
+
+`/market /scan /signals /performance /analyze /btc /eth /news /watchlist /position /history` ثبت شده‌اند و هر کدام با ذکر فاز و دلیل، اعلام می‌کنند که هنوز پیاده‌سازی نشده‌اند.
+
+## دیتابیس
+
+مهاجرت‌ها در `chef/db/migrations.py` نسخه‌دار هستند و هنگام بالا آمدن ربات روی `schema_migrations` اعمال می‌شوند. نسخه جدید یعنی یک ورودی تازه در همان تاپل؛ ورودی‌های قدیمی ویرایش نمی‌شوند.
+
+## تست
+
+```bash
+python -m pytest -q
+```
+
+تست‌ها روی SQLite موقت اجرا می‌شوند و به شبکه یا توکن واقعی نیاز ندارند. همان دستور در `.github/workflows/ci.yml` روی هر push و pull request اجرا می‌شود.
+
+## استقرار روی Render
+
+`render.yaml` یک web service و یک PostgreSQL می‌سازد. مقدارهای `BOT_TOKEN` و `ADMIN_IDS` را در داشبورد Render وارد کنید. نکته مهم: پلن free سرویس را بعد از بی‌کاری می‌خواباند و ربات تا بیدار شدن دوباره پاسخ نمی‌دهد؛ برای ربات همیشه‌روشن پلن always-on لازم است.
+
+## امنیت
+
+- کلیدها فقط از environment variable خوانده می‌شوند و هیچ مسیر کدی آن‌ها را چاپ نمی‌کند؛ فیلتر لاگ هر رخداد را قبل از نوشتن پاک می‌کند.
+- سفارش‌گذاری واقعی در فاز ۱ وجود ندارد و روشن‌کردنش خطای راه‌اندازی می‌دهد.
+- دستورهای ادمین بر اساس `ADMIN_IDS` بررسی می‌شوند و رد شدن درخواست در `audit_events` ثبت می‌شود.
+- هر کاربر سقف پیام در دقیقه دارد و خطاها به پیام عمومی فارسی تبدیل می‌شوند، بدون افشای جزئیات.
+
+## ساختار
+
+```
+chef/
+  config.py           تنظیمات و گاردهای امنیتی
+  security.py         حذف راز، بررسی ادمین، rate limit
+  logging_setup.py    لاگ با فیلتر راز
+  db/                 engine، migrations، queries
+  services/           runtime و health endpoint
+  bot/                app، middleware، users، texts، parsing
+  bot/handlers/       core، settings_cmds، admin، unavailable
+tests/                تست‌های واحد و یکپارچگی بدون شبکه
+docs/                 معماری و گزارش فاز
+```
+
+جزئیات معماری و فاصله تا هدف نهایی: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+گزارش فاز ۱: [docs/PHASE-1-REPORT.md](docs/PHASE-1-REPORT.md)
