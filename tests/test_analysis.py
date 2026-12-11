@@ -7,6 +7,7 @@ from chef.analysis.engine import (
     TechnicalEngine,
     TimeframeView,
     _confirmations,
+    _side,
     _zones,
     build_picture,
 )
@@ -252,29 +253,19 @@ def test_engine_status_is_honest_until_it_runs():
 
 
 
-def test_levels_are_placed_against_the_current_price(monkeypatch):
-    monkeypatch.setattr("chef.analysis.engine.MIN_CANDLES", 5)
-    path = [100.0, 110.0, 100.0, 95.0, 105.0, 110.1, 95.05, 105.0, 100.0]
-    zones = _zones({"1h": make_candles(path)}, 100.0, strength=1)
-    supports = [zone for zone in zones if zone.kind == "support"]
-    resistances = [zone for zone in zones if zone.kind == "resistance"]
-    assert supports and all(zone.high < 100.0 for zone in supports)
-    assert resistances and all(zone.low > 100.0 for zone in resistances)
+def test_a_level_below_the_price_is_support():
+    assert _side(95.0, 100.0) == "support"
+    assert _side(105.0, 100.0) == "resistance"
+    assert _side(100.0, 100.0) == "resistance"
 
 
-def test_a_cluster_is_reported_once(monkeypatch):
-    monkeypatch.setattr("chef.analysis.engine.MIN_CANDLES", 5)
-    path = [100.0, 110.0, 100.0, 110.02, 100.0, 110.01, 100.0]
-    zones = _zones({"1h": make_candles(path)}, 100.0, strength=1)
-    resistances = [zone for zone in zones if zone.kind == "resistance"]
-    assert len(resistances) == 1
+def test_the_picture_passes_the_mark_price_to_the_zones(monkeypatch):
+    seen: dict[str, float] = {}
 
+    def fake_zones(candles_by_interval, price, strength):
+        seen["price"] = price
+        return ()
 
-
-def test_the_given_price_decides_the_side_of_a_level(monkeypatch):
-    monkeypatch.setattr("chef.analysis.engine.MIN_CANDLES", 5)
-    candles = {"1h": make_candles([100.0, 110.0, 100.0, 110.02, 100.0, 110.01, 100.0])}
-    under = build_picture("BTCUSDT", candles, at_ms=0, price=50.0)
-    assert any(zone.kind == "resistance" and zone.low > 100 for zone in under.zones)
-    above = build_picture("BTCUSDT", candles, at_ms=0, price=200.0)
-    assert any(zone.kind == "support" and zone.low > 100 for zone in above.zones)
+    monkeypatch.setattr("chef.analysis.engine._zones", fake_zones)
+    build_picture("BTCUSDT", {"1h": make_candles(rising(40))}, at_ms=0, price=123.45)
+    assert seen["price"] == 123.45

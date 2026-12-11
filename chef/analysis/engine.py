@@ -157,6 +157,11 @@ def _bias(views: Mapping[str, TimeframeView], notes: list[str]) -> tuple[str, tu
     return "range", tuple(directions)
 
 
+def _side(level: float, price: float) -> str:
+    """A level below the current price is support; at or above it, resistance."""
+    return "support" if level < price else "resistance"
+
+
 def _reference_price(candles_by_interval: Mapping[str, Sequence[Candle]]) -> float | None:
     for interval in ("1h", "4h", "15m"):
         candles = candles_by_interval.get(interval) or []
@@ -182,7 +187,7 @@ def _zones(
             level = float(cluster["level"])
             collected.append(
                 structure.Zone(
-                    "support" if level < price else "resistance",
+                    _side(level, price),
                     level,
                     level,
                     len(candles) - 1,
