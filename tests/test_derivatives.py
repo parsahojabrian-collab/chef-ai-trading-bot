@@ -126,7 +126,7 @@ def test_cvd_uses_taker_volume_of_closed_candles_only():
 def test_book_depth_imbalance_and_spread():
     bid, ask, imbalance, spread, thin = book_stats(DEPTH, band_pct=0.5, thin_book_usdt=250_000)
     assert bid == pytest.approx(100.0 * 2 + 99.9 * 1)
-    assert ask == pytest.approx(100.2 * 1.5)
+    assert ask == pytest.approx(100.2 * 1.5 + 100.3 * 2)  # both asks sit inside the band
     assert imbalance == pytest.approx((bid - ask) / (bid + ask))
     assert spread == pytest.approx(0.2 / 100.0 * 100)
     assert thin is True

@@ -119,6 +119,24 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             """,
             "CREATE INDEX IF NOT EXISTS idx_market_snapshots_symbol ON market_snapshots (symbol, fetched_at_ms)",
             """
+            CREATE TABLE IF NOT EXISTS market_fetch_log (
+                id TEXT PRIMARY KEY,
+                endpoint TEXT NOT NULL,
+                symbol TEXT,
+                ok BOOLEAN NOT NULL,
+                status INTEGER,
+                weight_used INTEGER,
+                latency_ms INTEGER,
+                detail TEXT,
+                created_at_ms BIGINT NOT NULL
+            )
+            """,
+        ),
+    ),
+    (
+        3,
+        (
+            """
             CREATE TABLE IF NOT EXISTS derivatives_snapshots (
                 id TEXT PRIMARY KEY,
                 symbol TEXT NOT NULL,
@@ -152,19 +170,6 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             )
             """,
             "CREATE INDEX IF NOT EXISTS idx_open_interest_points ON open_interest_points (symbol, period, time_ms)",
-            """
-            CREATE TABLE IF NOT EXISTS market_fetch_log (
-                id TEXT PRIMARY KEY,
-                endpoint TEXT NOT NULL,
-                symbol TEXT,
-                ok BOOLEAN NOT NULL,
-                status INTEGER,
-                weight_used INTEGER,
-                latency_ms INTEGER,
-                detail TEXT,
-                created_at_ms BIGINT NOT NULL
-            )
-            """,
         ),
     ),
 )
