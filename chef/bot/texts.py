@@ -364,7 +364,12 @@ def technical_analysis(picture: Any) -> str:
     if picture.zones:
         lines.extend(("", "نواحی مهم:"))
         for zone in picture.zones[:5]:
-            lines.append(f"- {ZONE_FA.get(zone.kind, zone.kind)}: {zone.low:g} تا {zone.high:g}")
+            if zone.low == zone.high:
+                lines.append(f"- {ZONE_FA.get(zone.kind, zone.kind)}: {_price(zone.low)}")
+            else:
+                lines.append(
+                    f"- {ZONE_FA.get(zone.kind, zone.kind)}: {_price(zone.low)} تا {_price(zone.high)}"
+                )
 
     lines.extend(("", "تأییدهای مستقل (هر خانواده یک بار):"))
     if picture.confirmations:

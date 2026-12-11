@@ -333,6 +333,7 @@ async def test_analyze_includes_exchange_data_and_structure(state):
     text = message.sent[0]
     assert "BTCUSDT" in text
     assert "گام حجم" in text
+    assert "کندل‌های ۴ ساعته" in text
     assert "تحلیل تکنیکال و ساختار" in text
     assert "نه سیگنال" in text
 

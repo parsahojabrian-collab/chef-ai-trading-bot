@@ -119,7 +119,8 @@ def build_picture(
         views[interval] = view(interval, candles, strength=strength)
 
     bias, sources = _bias(views, notes)
-    zones = _zones(candles_by_interval, strength)
+    price = _reference_price(candles_by_interval)
+    zones = _zones(candles_by_interval, price, strength) if price is not None else ()
     confirmations, conflicts = _confirmations(views, bias)
     invalidation, opposing = _levels(candles_by_interval, bias, strength)
     return Picture(
@@ -154,9 +155,18 @@ def _bias(views: Mapping[str, TimeframeView], notes: list[str]) -> tuple[str, tu
     return "range", tuple(directions)
 
 
+def _reference_price(candles_by_interval: Mapping[str, Sequence[Candle]]) -> float | None:
+    for interval in ("1h", "4h", "15m"):
+        candles = candles_by_interval.get(interval) or []
+        if candles:
+            return candles[-1].close
+    return None
+
+
 def _zones(
-    candles_by_interval: Mapping[str, Sequence[Candle]], strength: int
+    candles_by_interval: Mapping[str, Sequence[Candle]], price: float, strength: int
 ) -> tuple[structure.Zone, ...]:
+    """Zones are placed against the current price: a level above it is resistance, below it support."""
     collected: list[structure.Zone] = []
     for interval in ("1h", "15m"):
         candles = list(candles_by_interval.get(interval, []))
@@ -165,18 +175,30 @@ def _zones(
         points = structure.swings(candles, strength)
         collected.extend(structure.imbalances(candles))
         collected.extend(structure.order_blocks(candles, structure.events(candles, points)))
-        for cluster in structure.level_clusters(points, _tolerance(candles)):
+        tolerance = _tolerance(candles)
+        for cluster in structure.level_clusters(points, tolerance):
+            level = float(cluster["level"])
             collected.append(
                 structure.Zone(
-                    "support" if cluster["kind"] == "low" else "resistance",
-                    float(cluster["level"]),
-                    float(cluster["level"]),
+                    "support" if level < price else "resistance",
+                    level,
+                    level,
                     len(candles) - 1,
                     candles[-1].close_time_ms,
                 )
             )
-    collected.sort(key=lambda zone: zone.index, reverse=True)
-    return tuple(collected[:8])
+
+    collected.sort(key=lambda zone: abs((zone.low + zone.high) / 2 - price))
+    kept: list[structure.Zone] = []
+    for zone in collected:
+        middle = (zone.low + zone.high) / 2
+        too_close = any(
+            other.kind == zone.kind and abs((other.low + other.high) / 2 - middle) <= price * 0.0015
+            for other in kept
+        )
+        if not too_close:
+            kept.append(zone)
+    return tuple(kept[:6])
 
 
 def _tolerance(candles: Sequence[Candle]) -> float:

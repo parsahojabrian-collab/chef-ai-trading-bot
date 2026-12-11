@@ -3,7 +3,13 @@ from __future__ import annotations
 import pytest
 
 from chef.analysis import indicators, structure
-from chef.analysis.engine import TechnicalEngine, TimeframeView, _confirmations, build_picture
+from chef.analysis.engine import (
+    TechnicalEngine,
+    TimeframeView,
+    _confirmations,
+    _zones,
+    build_picture,
+)
 from chef.analysis.structure import Swing
 from chef.market.models import Candle
 
@@ -243,3 +249,21 @@ def test_engine_status_is_honest_until_it_runs():
     status = engine.status()
     assert status["ok"] is True
     assert status["last_at_ms"] == 5
+
+
+
+def test_levels_are_placed_against_the_current_price():
+    path = [100.0, 110.0, 100.0, 95.0, 105.0, 110.1, 95.05, 105.0, 100.0]
+    candles = make_candles(path)
+    zones = _zones({"1h": candles}, 100.0, strength=1)
+    supports = [zone for zone in zones if zone.kind == "support"]
+    resistances = [zone for zone in zones if zone.kind == "resistance"]
+    assert supports and all(zone.high < 100.0 for zone in supports)
+    assert resistances and all(zone.low > 100.0 for zone in resistances)
+
+
+def test_a_cluster_is_reported_once():
+    path = [100.0, 110.0, 100.0, 110.02, 100.0, 110.01, 100.0]
+    zones = _zones({"1h": make_candles(path)}, 100.0, strength=1)
+    resistances = [zone for zone in zones if zone.kind == "resistance"]
+    assert len(resistances) == 1
