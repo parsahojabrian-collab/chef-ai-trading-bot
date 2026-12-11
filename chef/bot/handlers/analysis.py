@@ -43,7 +43,7 @@ async def analyze_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         return
 
     picture = state.analysis.build(
-        info.symbol, candles, at_ms=snapshot.fetched_at_ms
+        info.symbol, candles, at_ms=snapshot.fetched_at_ms, price=snapshot.mark_price
     )
     await update.effective_message.reply_text(
         texts.market_analysis(info.symbol, info, snapshot, candles.get("4h", []))

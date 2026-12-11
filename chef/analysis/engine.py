@@ -108,6 +108,7 @@ def build_picture(
     *,
     at_ms: int,
     strength: int = 2,
+    price: float | None = None,
 ) -> Picture:
     notes: list[str] = []
     views: dict[str, TimeframeView] = {}
@@ -119,8 +120,9 @@ def build_picture(
         views[interval] = view(interval, candles, strength=strength)
 
     bias, sources = _bias(views, notes)
-    price = _reference_price(candles_by_interval)
-    zones = _zones(candles_by_interval, price, strength) if price is not None else ()
+    # The mark price the user sees decides which side a level sits on.
+    reference = price if price is not None else _reference_price(candles_by_interval)
+    zones = _zones(candles_by_interval, reference, strength) if reference is not None else ()
     confirmations, conflicts = _confirmations(views, bias)
     invalidation, opposing = _levels(candles_by_interval, bias, strength)
     return Picture(
@@ -297,9 +299,16 @@ class TechnicalEngine:
         *,
         at_ms: int,
         strength: int = 2,
+        price: float | None = None,
     ) -> Picture:
         try:
-            picture = build_picture(symbol, candles_by_interval, at_ms=at_ms, strength=strength)
+            picture = build_picture(
+                symbol,
+                candles_by_interval,
+                at_ms=at_ms,
+                strength=strength,
+                price=price,
+            )
         except Exception as exc:
             self._last_error = f"{type(exc).__name__}: {exc}"
             raise

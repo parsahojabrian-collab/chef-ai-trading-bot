@@ -268,3 +268,13 @@ def test_a_cluster_is_reported_once(monkeypatch):
     zones = _zones({"1h": make_candles(path)}, 100.0, strength=1)
     resistances = [zone for zone in zones if zone.kind == "resistance"]
     assert len(resistances) == 1
+
+
+
+def test_the_given_price_decides_the_side_of_a_level(monkeypatch):
+    monkeypatch.setattr("chef.analysis.engine.MIN_CANDLES", 5)
+    candles = {"1h": make_candles([100.0, 110.0, 100.0, 110.02, 100.0, 110.01, 100.0])}
+    under = build_picture("BTCUSDT", candles, at_ms=0, price=50.0)
+    assert any(zone.kind == "resistance" and zone.low > 100 for zone in under.zones)
+    above = build_picture("BTCUSDT", candles, at_ms=0, price=200.0)
+    assert any(zone.kind == "support" and zone.low > 100 for zone in above.zones)
