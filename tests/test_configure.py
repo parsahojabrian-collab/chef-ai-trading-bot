@@ -65,7 +65,7 @@ def test_main_writes_a_private_env_file(tmp_path, monkeypatch):
 def test_main_keeps_an_existing_secret_until_it_is_rotated(tmp_path):
     env = tmp_path / ".env"
     env.write_text(
-        f"BOT_TOKEN=x\nWEBHOOK_BASE_URL=https://chef.example.com\nWEBHOOK_SECRET={EXISTING_SECRET}\n",
+        f"BOT_TOKEN={TOKEN}\nWEBHOOK_BASE_URL=https://chef.example.com\nWEBHOOK_SECRET={EXISTING_SECRET}\n",
         encoding="utf-8",
     )
 
