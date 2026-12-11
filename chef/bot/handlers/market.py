@@ -59,33 +59,7 @@ async def eth_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
     await _asset(update, context, "ETHUSDT")
 
 
-async def analyze_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    if not context.args:
-        await update.effective_message.reply_text("استفاده: /analyze BTCUSDT")
-        return
-
-    state = get_state(context.application)
-    if state.market is None:
-        await update.effective_message.reply_text(texts.market_unavailable(NO_ENGINE))
-        return
-
-    symbol = context.args[0]
-    try:
-        info = await state.market.symbol_info(symbol)
-        snapshot = await state.market.snapshot(symbol)
-        candles = await state.market.candles(symbol, "4h", limit=10)
-    except MarketError as exc:
-        logger.warning("analyze %s failed: %s", symbol, exc)
-        await update.effective_message.reply_text(texts.market_unavailable(str(exc)))
-        return
-
-    await update.effective_message.reply_text(
-        texts.market_analysis(snapshot.symbol, info, snapshot, candles)
-    )
-
-
 def register(application: Application) -> None:
     application.add_handler(CommandHandler("market", market_command))
     application.add_handler(CommandHandler("btc", btc_command))
     application.add_handler(CommandHandler("eth", eth_command))
-    application.add_handler(CommandHandler("analyze", analyze_command))

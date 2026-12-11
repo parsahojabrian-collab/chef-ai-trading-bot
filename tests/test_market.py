@@ -318,18 +318,23 @@ async def test_market_command_lists_symbols(state):
 
 
 async def test_analyze_needs_a_symbol(state):
+    from chef.bot.handlers import analysis as analysis_handlers
+
     update, message = make_update()
-    await market_handlers.analyze_command(update, make_context(state))
+    await analysis_handlers.analyze_command(update, make_context(state))
     assert "/analyze BTCUSDT" in message.sent[0]
 
 
-async def test_analyze_shows_filters_and_candles(state):
+async def test_analyze_includes_exchange_data_and_structure(state):
+    from chef.bot.handlers import analysis as analysis_handlers
+
     update, message = make_update()
-    await market_handlers.analyze_command(update, make_context(state, args=["btc"]))
+    await analysis_handlers.analyze_command(update, make_context(state, args=["btc"]))
     text = message.sent[0]
     assert "BTCUSDT" in text
     assert "گام حجم" in text
-    assert "فازهای ۳ تا ۶" in text
+    assert "تحلیل تکنیکال و ساختار" in text
+    assert "نه سیگنال" in text
 
 
 async def test_status_marks_the_market_engine_active(state):

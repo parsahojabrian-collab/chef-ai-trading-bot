@@ -20,7 +20,6 @@ GENERIC_ERROR = "خطایی در پردازش درخواست رخ داد. جزئ
 UNKNOWN_COMMAND = "این دستور را نمی‌شناسم. فهرست دستورها: /help"
 
 ENGINE_LINES = (
-    "تحلیل تکنیکال و ساختار: فاز ۳ — ساخته نشده",
     "مشتقات و نقدینگی: فاز ۴ — ساخته نشده",
     "موتور سیگنال: فاز ۵ — ساخته نشده",
     "موتور ریسک و حجم: فاز ۶ — ساخته نشده",
@@ -31,7 +30,9 @@ ENGINE_LINES = (
 )
 
 
-def engines(market_status: Mapping[str, Any] | None) -> list[str]:
+def engines(
+    market_status: Mapping[str, Any] | None, analysis_status: Mapping[str, Any] | None = None
+) -> list[str]:
     """One line per engine. «فعال» only when the engine really answered."""
     if market_status is None:
         market_line = "داده بازار: فاز ۲ — پیکربندی نشده"
@@ -41,7 +42,19 @@ def engines(market_status: Mapping[str, Any] | None) -> list[str]:
         market_line = f"داده بازار: فاز ۲ — فعال (آخرین داده: {when})"
     else:
         market_line = f"داده بازار: فاز ۲ — خطا: {market_status.get('last_error') or 'نامشخص'}"
-    return [market_line, *ENGINE_LINES]
+
+    if analysis_status is None:
+        analysis_line = "تحلیل تکنیکال و ساختار: فاز ۳ — پیکربندی نشده"
+    elif analysis_status.get("ok"):
+        analysis_line = (
+            f"تحلیل تکنیکال و ساختار: فاز ۳ — فعال "
+            f"(آخرین تحلیل: {_format_ms(int(analysis_status['last_at_ms']))})"
+        )
+    else:
+        analysis_line = (
+            f"تحلیل تکنیکال و ساختار: فاز ۳ — خطا: {analysis_status.get('last_error') or 'بدون اجرا'}"
+        )
+    return [market_line, analysis_line, *ENGINE_LINES]
 
 
 def welcome(name: str | None = None) -> str:
@@ -87,6 +100,7 @@ def status_text(
     users: int,
     maintenance: bool,
     market: Mapping[str, Any] | None = None,
+    analysis: Mapping[str, Any] | None = None,
 ) -> str:
     lines = [
         "وضعیت CHEF AI",
@@ -100,7 +114,7 @@ def status_text(
         "",
         "موتورها:",
     ]
-    lines.extend(f"- {line}" for line in engines(market))
+    lines.extend(f"- {line}" for line in engines(market, analysis))
     if runtime.last_error:
         lines.extend(("", f"آخرین خطای ثبت‌شده: {runtime.last_error}"))
     lines.extend(("", "وضعیت هر موتور فقط وقتی «فعال» می‌شود که واقعاً کار کند."))
@@ -299,3 +313,83 @@ def _volume(value: float | None) -> str:
     if value >= 1_000:
         return f"{value / 1_000:.2f}K"
     return f"{value:,.0f}"
+
+
+
+DIRECTION_FA = {
+    "up": "صعودی",
+    "down": "نزولی",
+    "range": "رنج",
+    "mixed": "مخلوط",
+    "unknown": "نامشخص",
+}
+
+ZONE_FA = {
+    "fvg-bull": "FVG صعودی",
+    "fvg-bear": "FVG نزولی",
+    "ob-bull": "Order Block صعودی",
+    "ob-bear": "Order Block نزولی",
+    "support": "حمایت",
+    "resistance": "مقاومت",
+}
+
+
+def technical_analysis(picture: Any) -> str:
+    lines = [
+        f"تحلیل تکنیکال و ساختار {picture.symbol}",
+        f"جهت تایم‌فریم بالاتر: {DIRECTION_FA.get(picture.bias, 'نامشخص')}"
+        f" (منبع: {', '.join(picture.bias_sources) or 'داده کافی نیست'})",
+        "",
+    ]
+    for interval in ("4h", "1h", "15m", "5m"):
+        view = picture.views.get(interval)
+        if view is None:
+            continue
+        parts = [
+            f"{interval}: {DIRECTION_FA.get(view.direction, 'نامشخص')}",
+            f"ساختار {DIRECTION_FA.get(view.structure, 'نامشخص')}",
+        ]
+        if view.last_event:
+            parts.append(view.last_event)
+        if view.rsi is not None:
+            parts.append(f"RSI {view.rsi:.1f}")
+        if view.macd is not None:
+            parts.append(f"MACD {view.macd:+.4f}")
+        if view.atr is not None:
+            parts.append(f"ATR {view.atr:g}")
+        if view.fisher is not None and view.trigger is not None:
+            parts.append(f"Fisher {view.fisher:.2f}/{view.trigger:.2f}")
+        lines.append(" | ".join(parts))
+
+    if picture.zones:
+        lines.extend(("", "نواحی مهم:"))
+        for zone in picture.zones[:5]:
+            lines.append(f"- {ZONE_FA.get(zone.kind, zone.kind)}: {zone.low:g} تا {zone.high:g}")
+
+    lines.extend(("", "تأییدهای مستقل (هر خانواده یک بار):"))
+    if picture.confirmations:
+        lines.extend(f"- {group}: {evidence}" for group, evidence in picture.confirmations.items())
+    else:
+        lines.append("- هیچ تأیید مستقلی شکل نگرفته")
+
+    if picture.conflicts:
+        lines.extend(("", "تناقض‌ها:"))
+        lines.extend(f"- {item}" for item in picture.conflicts)
+
+    if picture.invalidation:
+        lines.extend(("", "نقاط ابطال:"))
+        lines.extend(f"- {item}" for item in picture.invalidation)
+    if picture.opposing:
+        lines.extend(("", picture.opposing))
+    if picture.notes:
+        lines.extend(("", "یادداشت داده:"))
+        lines.extend(f"- {note}" for note in picture.notes)
+
+    lines.extend(
+        (
+            "",
+            "این تحلیل است، نه سیگنال. RSI و MACD یک خانواده‌اند و دو تأیید شمرده نمی‌شوند؛ "
+            "تصمیم ورود و R:R در فاز ۵ و حجم معامله در فاز ۶ ساخته می‌شوند.",
+        )
+    )
+    return "\n".join(lines)

@@ -16,7 +16,7 @@ from telegram.ext import Application, ContextTypes
 
 from chef import __version__
 from chef.bot import middleware, texts
-from chef.bot.handlers import admin, core, market, settings_cmds, unavailable
+from chef.bot.handlers import admin, analysis, core, market, settings_cmds, unavailable
 from chef.bot.state import AppState, default_setting_values, get_state
 from chef.config import Settings
 from chef.constants import STATE_KEY
@@ -65,6 +65,7 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
     middleware.register(application)
     core.register(application)
     market.register(application)
+    analysis.register(application)
     settings_cmds.register(application)
     admin.register(application)
     unavailable.register(application)

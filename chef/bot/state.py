@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from telegram.ext import Application
 
+from chef.analysis import TechnicalEngine
 from chef.config import Settings
 from chef.constants import STATE_KEY
 from chef.market import MarketDataService
@@ -26,6 +27,7 @@ class AppState:
     setting_defaults: dict[str, Any]
     http: HttpServer | None = field(default=None)
     market: MarketDataService | None = field(default=None)
+    analysis: TechnicalEngine | None = field(default_factory=TechnicalEngine)
 
 
 def default_setting_values(settings: Settings) -> dict[str, Any]:
