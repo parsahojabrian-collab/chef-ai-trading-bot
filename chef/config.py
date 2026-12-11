@@ -36,6 +36,8 @@ class Settings(BaseSettings):
     market_max_weight_1m: int = Field(1200, ge=100, le=2400)
     market_snapshot_max_age_seconds: int = Field(60, ge=5, le=600)
     market_top_symbols: int = Field(8, ge=3, le=20)
+    derivatives_depth_limit: int = Field(100, ge=20, le=1000)
+    derivatives_thin_book_usdt: float = Field(250_000, gt=0)
 
     # Webhook mode: set the public https address (the Cloudflare Worker) and a secret.
     # Left empty the bot uses long polling instead.

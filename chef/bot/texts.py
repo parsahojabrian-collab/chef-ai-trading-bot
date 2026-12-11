@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from chef.config import Settings
+from chef.derivatives import book_reading, funding_reading, oi_reading
 from chef.services.runtime import format_uptime
 
 RISK_LOCK_NOTE = (
@@ -20,7 +21,6 @@ GENERIC_ERROR = "خطایی در پردازش درخواست رخ داد. جزئ
 UNKNOWN_COMMAND = "این دستور را نمی‌شناسم. فهرست دستورها: /help"
 
 ENGINE_LINES = (
-    "مشتقات و نقدینگی: فاز ۴ — ساخته نشده",
     "موتور سیگنال: فاز ۵ — ساخته نشده",
     "موتور ریسک و حجم: فاز ۶ — ساخته نشده",
     "اخبار و رویدادها: فاز ۷ — ساخته نشده",
@@ -31,7 +31,9 @@ ENGINE_LINES = (
 
 
 def engines(
-    market_status: Mapping[str, Any] | None, analysis_status: Mapping[str, Any] | None = None
+    market_status: Mapping[str, Any] | None,
+    analysis_status: Mapping[str, Any] | None = None,
+    derivatives_status: Mapping[str, Any] | None = None,
 ) -> list[str]:
     """One line per engine. «فعال» only when the engine really answered."""
     if market_status is None:
@@ -54,7 +56,20 @@ def engines(
         analysis_line = (
             f"تحلیل تکنیکال و ساختار: فاز ۳ — خطا: {analysis_status.get('last_error') or 'بدون اجرا'}"
         )
-    return [market_line, analysis_line, *ENGINE_LINES]
+
+    if derivatives_status is None:
+        derivatives_line = "مشتقات و نقدینگی: فاز ۴ — پیکربندی نشده"
+    elif derivatives_status.get("ok"):
+        derivatives_line = (
+            f"مشتقات و نقدینگی: فاز ۴ — فعال "
+            f"(آخرین داده: {_format_ms(int(derivatives_status['last_ok_ms']))})"
+        )
+    else:
+        derivatives_line = (
+            f"مشتقات و نقدینگی: فاز ۴ — خطا: {derivatives_status.get('last_error') or 'بدون اجرا'}"
+        )
+
+    return [market_line, analysis_line, derivatives_line, *ENGINE_LINES]
 
 
 def welcome(name: str | None = None) -> str:
@@ -101,6 +116,7 @@ def status_text(
     maintenance: bool,
     market: Mapping[str, Any] | None = None,
     analysis: Mapping[str, Any] | None = None,
+    derivatives: Mapping[str, Any] | None = None,
 ) -> str:
     lines = [
         "وضعیت CHEF AI",
@@ -114,7 +130,7 @@ def status_text(
         "",
         "موتورها:",
     ]
-    lines.extend(f"- {line}" for line in engines(market, analysis))
+    lines.extend(f"- {line}" for line in engines(market, analysis, derivatives))
     if runtime.last_error:
         lines.extend(("", f"آخرین خطای ثبت‌شده: {runtime.last_error}"))
     lines.extend(("", "وضعیت هر موتور فقط وقتی «فعال» می‌شود که واقعاً کار کند."))
@@ -398,3 +414,72 @@ def technical_analysis(picture: Any) -> str:
         )
     )
     return "\n".join(lines)
+
+
+
+def flow_text(flow: Any, market: Any, liquidation_note: str) -> str:
+    changes = flow.oi_change_pct
+
+    def change(label: str) -> str:
+        value = changes.get(label)
+        return "—" if value is None else f"{value:+.2f}٪"
+
+    lines = [
+        f"داده مشتقات و نقدینگی {flow.symbol}",
+        f"زمان دریافت: {_format_ms(flow.fetched_at_ms)}",
+        (
+            f"Open Interest: {_count(flow.open_interest)}"
+            f" | تغییر ۱ ساعت: {change('1h')}"
+            f" | ۴ ساعت: {change('4h')}"
+            f" | ۲۴ ساعت: {change('24h')}"
+        ),
+        (
+            f"فاندینگ: {_funding(flow.funding_rate)}"
+            f" (زمان: {_format_ms(flow.funding_time_ms)})"
+        ),
+        (
+            f"Taker Buy/Sell: {_ratio(flow.taker_buy_sell_ratio)}"
+            f" | خرید {_volume(flow.taker_buy_volume)}"
+            f" | فروش {_volume(flow.taker_sell_volume)}"
+        ),
+        (
+            f"CVD از تیکر‌های کندل ۱۵ دقیقه: {_count(flow.cvd)}"
+            f" | تغییر ۱ ساعت: {_count(flow.cvd_change)}"
+            f" ({flow.cvd_candles} کندل بسته)"
+        ),
+        (
+            f"دفتر سفارش: اسپرد {_pct(flow.spread_pct)}"
+            f" | عدم تعادل {_ratio(flow.book_imbalance)}"
+            f" | عمق خرید {_volume(flow.bid_liquidity)}"
+            f" | عمق فروش {_volume(flow.ask_liquidity)}"
+        ),
+    ]
+
+    from chef.derivatives import book_reading, funding_reading, oi_reading
+
+    lines.extend(
+        (
+            "",
+            f"خوانش قیمت و OI: {oi_reading(market.price_change_pct_24h, flow)}",
+            f"خوانش فاندینگ: {funding_reading(flow)}",
+            f"خوانش دفتر: {book_reading(flow)}",
+        )
+    )
+    if flow.notes:
+        lines.extend(("", "یادداشت داده:"))
+        lines.extend(f"- {note}" for note in flow.notes)
+    lines.extend(
+        (
+            "",
+            f"لیکوییدیشن: {liquidation_note}",
+            "",
+            "این‌ها داده‌اند، نه سیگنال. قیمت و OI فقط در کنار ساختار قیمت معنا دارند؛ "
+            "قیمت و فاندینگ یا دفتر لحظه‌ای به‌تنهایی مبنای تصمیم نیستند. "
+            "تصمیم ورود و R:R در فاز ۵ و حجم معامله در فاز ۶ ساخته می‌شوند.",
+        )
+    )
+    return "\n".join(lines)
+
+
+def _ratio(value: float | None) -> str:
+    return "—" if value is None else f"{value:.3f}"

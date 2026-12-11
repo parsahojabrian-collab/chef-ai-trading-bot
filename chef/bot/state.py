@@ -11,6 +11,7 @@ from telegram.ext import Application
 from chef.analysis import TechnicalEngine
 from chef.config import Settings
 from chef.constants import STATE_KEY
+from chef.derivatives import DerivativesService
 from chef.market import MarketDataService
 from chef.security import RateLimiter
 from chef.services.http_server import HttpServer
@@ -28,6 +29,7 @@ class AppState:
     http: HttpServer | None = field(default=None)
     market: MarketDataService | None = field(default=None)
     analysis: TechnicalEngine | None = field(default_factory=TechnicalEngine)
+    derivatives: DerivativesService | None = field(default=None)
 
 
 def default_setting_values(settings: Settings) -> dict[str, Any]:

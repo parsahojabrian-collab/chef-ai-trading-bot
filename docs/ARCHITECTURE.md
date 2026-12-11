@@ -23,8 +23,8 @@
 | 4 | Market Scanner | ۹ | نیست |
 | 5 | Technical Analysis Engine | ۳ | ساخته شد: EMA، RSI، MACD، ATR، VWAP پنجره، Fisher در `chef/analysis/indicators.py` |
 | 6 | Market Structure Engine | ۳ | ساخته شد: سوئینگ، HH/HL، BOS/CHoCH، S/R، OB، FVG، Sweep، Fakeout، چارچوب چند تایم‌فریم |
-| 7 | Derivatives Engine | ۴ | نیست |
-| 8 | Liquidity Engine | ۴ | نیست |
+| 7 | Derivatives Engine | ۴ | ساخته شد: OI، فاندینگ، Taker، CVD محاسبه‌شده، دفتر سفارش در `chef/derivatives/` |
+| 8 | Liquidity Engine | ۴ | ساخته شد: عمق باند ۰.۵٪، عدم تعادل، اسپرد، دفتر نازک؛ لیکوییدیشن فقط WebSocket |
 | 9 | News Engine | ۷ | نیست |
 | 10 | Signal Engine | ۵ | نیست |
 | 11 | Risk Engine | ۶ | فقط قواعد ورودی (سقف ریسک و اهرم) در تنظیمات و config |

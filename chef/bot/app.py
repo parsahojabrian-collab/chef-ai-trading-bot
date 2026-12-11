@@ -16,13 +16,14 @@ from telegram.ext import Application, ContextTypes
 
 from chef import __version__
 from chef.bot import middleware, texts
-from chef.bot.handlers import admin, analysis, core, market, settings_cmds, unavailable
+from chef.bot.handlers import admin, analysis, core, flow, market, settings_cmds, unavailable
 from chef.bot.state import AppState, default_setting_values, get_state
 from chef.config import Settings
 from chef.constants import STATE_KEY
 from chef.db import repo
 from chef.db.engine import create_engine, create_session_factory
 from chef.db.migrations import run_migrations
+from chef.derivatives import DerivativesService
 from chef.logging_setup import setup_logging
 from chef.market import BinanceFuturesClient, MarketDataService
 from chef.security import RateLimiter
@@ -51,21 +52,30 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
         builder = builder.updater(None)
     application = builder.build()
     application.bot_data[STATE_KEY] = state
+
+    client = BinanceFuturesClient(
+        base_url=settings.market_base_url,
+        timeout=settings.market_timeout_seconds,
+        proxy=settings.market_proxy_url or None,
+        max_weight_1m=settings.market_max_weight_1m,
+    )
     state.market = MarketDataService(
-        client=BinanceFuturesClient(
-            base_url=settings.market_base_url,
-            timeout=settings.market_timeout_seconds,
-            proxy=settings.market_proxy_url or None,
-            max_weight_1m=settings.market_max_weight_1m,
-        ),
+        client=client,
         session_factory=state.session_factory,
         max_age_seconds=settings.market_snapshot_max_age_seconds,
+    )
+    state.derivatives = DerivativesService(
+        client=client,
+        session_factory=state.session_factory,
+        depth_limit=settings.derivatives_depth_limit,
+        thin_book_usdt=settings.derivatives_thin_book_usdt,
     )
 
     middleware.register(application)
     core.register(application)
     market.register(application)
     analysis.register(application)
+    flow.register(application)
     settings_cmds.register(application)
     admin.register(application)
     unavailable.register(application)
