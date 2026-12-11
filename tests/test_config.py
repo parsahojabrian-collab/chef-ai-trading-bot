@@ -96,3 +96,14 @@ def test_polling_is_the_default(monkeypatch):
 def test_default_http_port(monkeypatch):
     # 8080 and 8081 belong to the other services on the same server.
     assert build(monkeypatch).port == 8082
+
+
+
+def test_telegram_proxy_is_accepted(monkeypatch):
+    settings = build(monkeypatch, TELEGRAM_PROXY="http://127.0.0.1:10809")
+    assert settings.telegram_proxy == "http://127.0.0.1:10809"
+
+
+def test_telegram_proxy_needs_a_scheme(monkeypatch):
+    with pytest.raises(ValidationError):
+        build(monkeypatch, TELEGRAM_PROXY="127.0.0.1:10809")

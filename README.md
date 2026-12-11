@@ -50,6 +50,7 @@ python -m chef
 | `WEBHOOK_BASE_URL` | خالی | آدرس https عمومی که تلگرام می‌بیند؛ خالی یعنی حالت polling |
 | `WEBHOOK_PATH` | `/telegram/webhook` | مسیر دریافت آپدیت‌ها |
 | `WEBHOOK_SECRET` | خالی | رشته `A-Za-z0-9_-` تا ۲۵۶ کاراکتر؛ همراه با `setWebhook` ثبت می‌شود |
+| `TELEGRAM_PROXY` | خالی | پروکسی خروجی برای تماس با تلگرام (`http://`, `socks5://`) |
 | `RISK_PER_TRADE_DEFAULT` | `0.5` | ریسک پیش‌فرض هر معامله (درصد سرمایه) |
 | `MAX_RISK_PER_TRADE` | `1.0` | سقف قابل تنظیم ریسک |
 | `DEFAULT_MAX_LEVERAGE` | `5` | سقف اهرم |
@@ -134,6 +135,29 @@ cd cloudflare && nano wrangler.toml && npx wrangler deploy
 ```
 
 بررسی: `curl -s https://chef.example.com/healthz` باید `{"status":"ok",...}` بدهد و در لاگ سرور «webhook registered» دیده شود.
+
+## اگر سرور به تلگرام دسترسی ندارد
+
+اولین چیزی که باید سالم باشد، تماس خروجی خود سرور با تلگرام است؛ بدون آن هیچ رباتی روی این ماشین کار نمی‌کند:
+
+```bash
+curl -4 -m 10 -sS -o /dev/null -w '%{http_code}\n' https://api.telegram.org
+```
+
+اگر `000` یا `TimedOut` گرفتید (فیلتر یا مسیر مسدود)، دو راه دارید: ربات را روی سرور دیگری اجرا کنید، یا یک پروکسی خروجی روی همین ماشین بدهید:
+
+```bash
+python3 -m chef.configure --proxy http://127.0.0.1:10809
+```
+
+`TELEGRAM_PROXY` هم برای ارسال پیام و هم برای گرفتن آپدیت‌ها استفاده می‌شود. برای `socks5://` بسته `httpx[socks]` لازم است که در `requirements.txt` هست.
+
+اگر DNS سرور با resolver اینترنت IPv6 مشکل دارد (خطای `lookup ... on [2001:4860:4860::8888]:53: i/o timeout`)، `/etc/resolv.conf` را روی IPv4 بگذارید:
+
+```
+nameserver 1.1.1.1
+nameserver 8.8.8.8
+```
 
 ## امنیت
 

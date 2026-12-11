@@ -128,3 +128,16 @@ def test_main_refuses_polling_and_a_webhook_together(tmp_path):
     env = tmp_path / ".env"
     code = main(["--file", str(env), "--polling", "--webhook-url", "https://chef.example.com", "--token", TOKEN])
     assert code == 2
+
+
+
+def test_main_sets_the_telegram_proxy(tmp_path):
+    env = tmp_path / ".env"
+    assert main(["--file", str(env), "--proxy", "socks5://127.0.0.1:1080", "--token", TOKEN]) == 0
+    assert "TELEGRAM_PROXY=socks5://127.0.0.1:1080" in env.read_text(encoding="utf-8")
+
+
+def test_main_rejects_a_proxy_without_a_scheme(tmp_path):
+    env = tmp_path / ".env"
+    assert main(["--file", str(env), "--proxy", "127.0.0.1:1080", "--token", TOKEN]) == 2
+    assert not env.exists()

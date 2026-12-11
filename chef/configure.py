@@ -81,6 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--token", help="bot token; omit it to be asked with hidden input")
     parser.add_argument("--rotate-secret", action="store_true", help="generate a fresh WEBHOOK_SECRET")
     parser.add_argument("--polling", action="store_true", help="clear the webhook settings and poll instead")
+    parser.add_argument("--proxy", help="proxy for Telegram calls, e.g. http://127.0.0.1:10809")
     args = parser.parse_args(argv)
 
     env_path = Path(args.file)
@@ -117,6 +118,12 @@ def main(argv: list[str] | None = None) -> int:
             return _fail("admin ids must be comma separated numbers")
         values["ADMIN_IDS"] = ",".join(ids)
 
+    if args.proxy is not None:
+        proxy = args.proxy.strip()
+        if proxy and not re.match(r"^(https?|socks5h?)://", proxy):
+            return _fail("proxy must start with http://, https://, socks5:// or socks5h://")
+        values["TELEGRAM_PROXY"] = proxy
+
     token = (args.token or current.get("BOT_TOKEN") or "").strip()
     if not token:
         token = getpass.getpass("BOT_TOKEN (hidden input): ").strip()
@@ -137,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
 
     effective = parse_env(new_text)
     print(f"{env_path} now holds:")
-    for key in ("PORT", "BOT_TOKEN", "ADMIN_IDS", "WEBHOOK_BASE_URL", "WEBHOOK_SECRET"):
+    for key in ("PORT", "BOT_TOKEN", "ADMIN_IDS", "TELEGRAM_PROXY", "WEBHOOK_BASE_URL", "WEBHOOK_SECRET"):
         print(f"  {key}={_show(key, effective.get(key, ''))}")
     print("next: restart the bot, it registers the webhook by itself")
     return 0

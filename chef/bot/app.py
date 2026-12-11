@@ -42,6 +42,8 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
     )
 
     builder = Application.builder().token(settings.bot_token)
+    if settings.telegram_proxy:
+        builder = builder.proxy(settings.telegram_proxy).get_updates_proxy(settings.telegram_proxy)
     if settings.webhook_enabled:
         # Updates arrive over http; a polling updater would only compete for them.
         builder = builder.updater(None)

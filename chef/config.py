@@ -26,6 +26,9 @@ class Settings(BaseSettings):
 
     rate_limit_per_minute: int = Field(20, ge=1, le=600)
 
+    # Outbound proxy for Telegram calls, for hosts that cannot reach api.telegram.org directly.
+    telegram_proxy: str = ""
+
     # Webhook mode: set the public https address (the Cloudflare Worker) and a secret.
     # Left empty the bot uses long polling instead.
     webhook_base_url: str = ""
@@ -82,6 +85,14 @@ class Settings(BaseSettings):
         if secret and not re.fullmatch(r"[A-Za-z0-9_-]{1,256}", secret):
             raise ValueError("WEBHOOK_SECRET must be 1-256 characters of A-Z, a-z, 0-9, _ or -")
         return secret
+
+    @field_validator("telegram_proxy")
+    @classmethod
+    def _check_proxy(cls, value: str) -> str:
+        proxy = value.strip()
+        if proxy and not re.match(r"^(https?|socks5h?)://", proxy):
+            raise ValueError("TELEGRAM_PROXY must start with http://, https://, socks5:// or socks5h://")
+        return proxy
 
     @model_validator(mode="after")
     def _guardrails(self) -> "Settings":
