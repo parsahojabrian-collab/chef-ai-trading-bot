@@ -30,46 +30,51 @@ ENGINE_LINES = (
 )
 
 
+def _engine_line(
+    label: str,
+    phase: str,
+    status: Mapping[str, Any] | None,
+    *,
+    stamp_key: str,
+    stamp_label: str,
+) -> str:
+    """An engine that never ran says «بدون اجرا»; «خطا» only when it really failed."""
+    if status is None:
+        return f"{label}: {phase} — پیکربندی نشده"
+    if status.get("ok"):
+        stamp = status.get(stamp_key)
+        when = _format_ms(int(stamp)) if stamp else "بدون زمان"
+        return f"{label}: {phase} — فعال ({stamp_label}: {when})"
+    error = status.get("last_error")
+    if error:
+        return f"{label}: {phase} — خطا: {error}"
+    return f"{label}: {phase} — بدون اجرا"
+
+
 def engines(
     market_status: Mapping[str, Any] | None,
     analysis_status: Mapping[str, Any] | None = None,
     derivatives_status: Mapping[str, Any] | None = None,
 ) -> list[str]:
     """One line per engine. «فعال» only when the engine really answered."""
-    if market_status is None:
-        market_line = "داده بازار: فاز ۲ — پیکربندی نشده"
-    elif market_status.get("ok"):
-        last_ok = market_status.get("last_ok_ms")
-        when = _format_ms(int(last_ok)) if last_ok else "بدون زمان"
-        market_line = f"داده بازار: فاز ۲ — فعال (آخرین داده: {when})"
-    else:
-        market_line = f"داده بازار: فاز ۲ — خطا: {market_status.get('last_error') or 'نامشخص'}"
-
-    if analysis_status is None:
-        analysis_line = "تحلیل تکنیکال و ساختار: فاز ۳ — پیکربندی نشده"
-    elif analysis_status.get("ok"):
-        analysis_line = (
-            f"تحلیل تکنیکال و ساختار: فاز ۳ — فعال "
-            f"(آخرین تحلیل: {_format_ms(int(analysis_status['last_at_ms']))})"
-        )
-    else:
-        analysis_line = (
-            f"تحلیل تکنیکال و ساختار: فاز ۳ — خطا: {analysis_status.get('last_error') or 'بدون اجرا'}"
-        )
-
-    if derivatives_status is None:
-        derivatives_line = "مشتقات و نقدینگی: فاز ۴ — پیکربندی نشده"
-    elif derivatives_status.get("ok"):
-        derivatives_line = (
-            f"مشتقات و نقدینگی: فاز ۴ — فعال "
-            f"(آخرین داده: {_format_ms(int(derivatives_status['last_ok_ms']))})"
-        )
-    else:
-        derivatives_line = (
-            f"مشتقات و نقدینگی: فاز ۴ — خطا: {derivatives_status.get('last_error') or 'بدون اجرا'}"
-        )
-
-    return [market_line, analysis_line, derivatives_line, *ENGINE_LINES]
+    return [
+        _engine_line("داده بازار", "فاز ۲", market_status, stamp_key="last_ok_ms", stamp_label="آخرین داده"),
+        _engine_line(
+            "تحلیل تکنیکال و ساختار",
+            "فاز ۳",
+            analysis_status,
+            stamp_key="last_at_ms",
+            stamp_label="آخرین تحلیل",
+        ),
+        _engine_line(
+            "مشتقات و نقدینگی",
+            "فاز ۴",
+            derivatives_status,
+            stamp_key="last_ok_ms",
+            stamp_label="آخرین داده",
+        ),
+        *ENGINE_LINES,
+    ]
 
 
 def welcome(name: str | None = None) -> str:

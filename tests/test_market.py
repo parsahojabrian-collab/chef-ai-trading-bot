@@ -352,3 +352,14 @@ async def test_unavailable_text_promises_nothing():
     assert "در دسترس نیست" in text
     assert "HTTP 451" in text
     assert "حدسی" in text
+
+
+
+async def test_status_does_not_call_a_missing_run_an_error(state):
+    from chef.bot.handlers import core
+
+    update, message = make_update()
+    await core.status_command(update, make_context(state))
+    text = message.sent[0]
+    assert "فاز ۲ — بدون اجرا" in text
+    assert "خطا: نامشخص" not in text
