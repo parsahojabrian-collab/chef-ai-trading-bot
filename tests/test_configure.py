@@ -89,3 +89,42 @@ def test_main_rejects_text_admin_ids(tmp_path):
     env = tmp_path / ".env"
     assert main(["--file", str(env), "--admin-ids", "11,ali", "--token", TOKEN]) == 2
     assert not env.exists()
+
+
+def test_main_shows_the_effective_values_but_hides_secrets(tmp_path, capsys):
+    env = tmp_path / ".env"
+    main(
+        [
+            "--file",
+            str(env),
+            "--port",
+            "8082",
+            "--webhook-url",
+            "https://chef.example.com",
+            "--admin-ids",
+            "11",
+            "--token",
+            TOKEN,
+        ]
+    )
+    out = capsys.readouterr().out
+    assert "PORT=8082" in out
+    assert "WEBHOOK_BASE_URL=https://chef.example.com" in out
+    assert TOKEN not in out
+    assert "characters, hidden" in out
+
+
+def test_main_can_switch_back_to_polling(tmp_path):
+    env = tmp_path / ".env"
+    assert main(["--file", str(env), "--webhook-url", "https://chef.example.com", "--token", TOKEN]) == 0
+    assert main(["--file", str(env), "--polling"]) == 0
+
+    text = env.read_text(encoding="utf-8")
+    assert "WEBHOOK_BASE_URL=\n" in text
+    assert "WEBHOOK_SECRET=\n" in text
+
+
+def test_main_refuses_polling_and_a_webhook_together(tmp_path):
+    env = tmp_path / ".env"
+    code = main(["--file", str(env), "--polling", "--webhook-url", "https://chef.example.com", "--token", TOKEN])
+    assert code == 2

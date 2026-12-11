@@ -61,6 +61,17 @@ def _fail(message: str) -> int:
     return 2
 
 
+def _show(key: str, value: str) -> str:
+    """The value as it is, except the two secrets, which are only described."""
+    if not value:
+        return "(empty)"
+    if key == "BOT_TOKEN":
+        return f"{value[:4]}... ({len(value)} chars, hidden)"
+    if key == "WEBHOOK_SECRET":
+        return f"{len(value)} characters, hidden"
+    return value
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python3 -m chef.configure", description="Update the bot's .env in place.")
     parser.add_argument("--file", default=ENV_FILE, help=f"env file to write (default {ENV_FILE})")
@@ -69,6 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--admin-ids", help="comma separated numeric Telegram ids")
     parser.add_argument("--token", help="bot token; omit it to be asked with hidden input")
     parser.add_argument("--rotate-secret", action="store_true", help="generate a fresh WEBHOOK_SECRET")
+    parser.add_argument("--polling", action="store_true", help="clear the webhook settings and poll instead")
     args = parser.parse_args(argv)
 
     env_path = Path(args.file)
@@ -86,11 +98,18 @@ def main(argv: list[str] | None = None) -> int:
             return _fail(f"port {args.port} is out of range")
         values["PORT"] = str(args.port)
 
+    if args.polling and args.webhook_url is not None:
+        return _fail("use either --polling or --webhook-url, not both")
+
     if args.webhook_url is not None:
         url = args.webhook_url.strip().rstrip("/")
         if not url.startswith("https://") or " " in url:
             return _fail("webhook url must be an https address without spaces")
         values["WEBHOOK_BASE_URL"] = url
+
+    if args.polling:
+        values["WEBHOOK_BASE_URL"] = ""
+        values["WEBHOOK_SECRET"] = ""
 
     if args.admin_ids is not None:
         ids = [part.strip() for part in args.admin_ids.split(",") if part.strip()]
@@ -109,18 +128,17 @@ def main(argv: list[str] | None = None) -> int:
         return _fail("no bot token given")
 
     webhook_url = values.get("WEBHOOK_BASE_URL", current.get("WEBHOOK_BASE_URL", ""))
-    secret_generated = False
     if webhook_url and (args.rotate_secret or not SECRET_PATTERN.fullmatch(current.get("WEBHOOK_SECRET", ""))):
         values["WEBHOOK_SECRET"] = new_secret()
-        secret_generated = True
 
     new_text = set_values(text, values)
     env_path.write_text(new_text, encoding="utf-8")
     env_path.chmod(0o600)
 
-    print(f"{env_path}: {', '.join(sorted(values)) or 'nothing to change'}")
-    if secret_generated:
-        print("WEBHOOK_SECRET: a fresh 64 character value is written to the file")
+    effective = parse_env(new_text)
+    print(f"{env_path} now holds:")
+    for key in ("PORT", "BOT_TOKEN", "ADMIN_IDS", "WEBHOOK_BASE_URL", "WEBHOOK_SECRET"):
+        print(f"  {key}={_show(key, effective.get(key, ''))}")
     print("next: restart the bot, it registers the webhook by itself")
     return 0
 
