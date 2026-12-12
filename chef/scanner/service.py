@@ -115,13 +115,21 @@ class ScannerService:
             logger.info("scan skipped: maintenance mode is on")
             return
         try:
-            await self.scan()
+            summary = await self.scan()
         except (ScanBusy, ScanTooSoon):
             logger.info("scan skipped: another one is running or too recent")
         except MarketError as exc:
             logger.warning("scheduled scan failed: %s", exc)
         except Exception:
             logger.exception("scheduled scan failed")
+        else:
+            logger.info(
+                "scheduled scan: %d symbols, %d active, %d waiting, %d rejected",
+                summary.scanned,
+                len(summary.active),
+                len(summary.waiting),
+                len(summary.rejected),
+            )
 
     def status(self) -> dict[str, Any]:
         return {
