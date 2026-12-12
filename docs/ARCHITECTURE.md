@@ -20,7 +20,7 @@
 | 1 | Telegram Interface | ۱ | ساخته شد (polling، دستورها، متن فارسی) |
 | 2 | Market Data Engine | ۲ | ساخته شد: `/fapi/v1/{time,exchangeInfo,klines,premiumIndex,openInterest,ticker/bookTicker,ticker/24hr}`، ذخیره در چهار جدول بازار |
 | 3 | Data Validation Engine | ۲ | ساخته شد: dedupe، gap، کندل ناقص، پنجره تازگی در `chef/market/validation.py` |
-| 4 | Market Scanner | ۹ | نیست |
+| 4 | Market Scanner | ۹ | ساخته شد: فیلتر حجم و اسپرد، مسیر ارزیابی مشترک با `/signal`، رتبه‌بندی شواهد و هشدارهای یک‌باره در `chef/scanner/` |
 | 5 | Technical Analysis Engine | ۳ | ساخته شد: EMA، RSI، MACD، ATR، VWAP پنجره، Fisher در `chef/analysis/indicators.py` |
 | 6 | Market Structure Engine | ۳ | ساخته شد: سوئینگ، HH/HL، BOS/CHoCH، S/R، OB، FVG، Sweep، Fakeout، چارچوب چند تایم‌فریم |
 | 7 | Derivatives Engine | ۴ | ساخته شد: OI، فاندینگ، Taker، CVD محاسبه‌شده، دفتر سفارش در `chef/derivatives/` |
@@ -31,7 +31,7 @@
 
 | 12 | Backtesting Engine | ۸ | ساخته شد: بک‌تست بدون Lookahead، تفکیک ۷۰/۳۰ و شاخص‌ها در `chef/backtest/` |
 | 13 | Signal Tracking Engine | ۵/۸ | ساخته شد: `signal_updates` و بستن پیپر با کندل |
-| 14 | AI Reasoning Engine | ۱۰ | نیست |
+| 14 | AI Reasoning Engine | ۱۰ | ساخته شد: intent فارسی، ابزارهای واقعی، حافظه گفتگو، تشخیص تناقض، گزارش روزانه/هفتگی در `chef/analyst/` (بدون مدل زبانی) |
 | 15 | Monitoring Engine | ۱ (پایه) | health endpoint، audit_events، /status صادق و `/dev tests` |
 
 ## تصمیم‌های فنی فاز ۱ و دلیلشان
@@ -44,17 +44,25 @@
 
 ## شکاف‌های شناخته‌شده (صادقانه)
 
-1. داده بازار فقط هنگام اجرای دستور و با REST گرفته می‌شود؛ collector زمان‌بندی‌شده و WebSocket وجود ندارد.
-2. لیکوییدیشن REST عمومی ندارد (فقط استریم `!forceOrder@arr` در فاز ۴).
-3. Notification و هشدار دوره‌ای وجود ندارد (نیازمند JobQueue و موتور اسکن).
+1. داده بازار فقط هنگام اجرای دستور، اسکن یا پرسش تحلیل‌گر و با REST گرفته می‌شود؛ collector زمان‌بندی‌شده و WebSocket برای قیمت و دفتر وجود ندارد.
+2. لیکوییدیشن REST عمومی ندارد (فقط استریم `!forceOrder@arr`) و هنوز دریافت نمی‌شود.
+3. جریان ETF و تقویم Token Unlock منبع رایگان رسمی ندارند و صریح «در دسترس نیست» اعلام می‌شوند.
 4. Backup دیتابیس هنوز روی زیرساخت Render تنظیم نشده است.
-5. صحت مقادیر با صرافی از محیط توسعه تأیید نشد: `fapi.binance.com` از آن موقعیت `HTTP 451` داد. تست‌ها با پاسخ نمونه اجرا می‌شوند.
+5. صحت مقادیر بازار با صرافی از محیط توسعه این مخزن تأیید نشد (`HTTP 451`)؛ تطابق اعداد روی سرور کاربر با اپ Binance بررسی شد. تست‌ها با پاسخ نمونه اجرا می‌شوند.
+6. بک‌تست یک نسخه ثابت با یک تفکیک است: Walk-Forward غلتان، بهینه‌سازی پارامتر و عملکرد جدا بر اساس ارز/تایم‌فریم ندارد.
+7. تحلیل‌گر مدل زبانی ندارد: پاسخ‌ها از ترکیب قطعی نتایج ابزارها ساخته می‌شوند. جای اتصال مدل، لایه `chef/analyst/tools.py` است؛ تا آن زمان هیچ جمله‌ای از حافظه مدل نمی‌آید.
+8. لایه اعلان هنوز فقط به واچ‌لیست هر کاربر ارسال می‌کند؛ کانال عمومی و ارسال هم‌زمان به چند مقصد تنظیم نشده است.
+9. `signal_updates` برای TP1 ممکن است در هر اسکن یک ردیف تکراری بگیرد (وضعیت عوض نمی‌شود)؛ ارسال هشدار با `scanner_alerts` یکتا نگه داشته می‌شود، ولی تاریخچه تمیزکاری نشده است.
 
-## مسیر فاز ۴
+## مسیر اسکن و تحلیل‌گر
 
-1. موتور مشتقات: Open Interest و تغییراتش، Funding، Taker Buy/Sell Volume و CVD از داده‌های عمومی صرافی.
-2. Order Book Imbalance و اسپرد از `/fapi/v1/depth` با محدودیت وزن.
-3. لیکوییدیشن‌های عمومی فقط از استریم `!forceOrder@arr`؛ در نبود استریم، صریح «در دسترس نیست».
-4. بررسی هم‌زمان ساختار قیمت و مشتقات: OI و قیمت فقط در کنار ساختار معنا دارند، نه به‌تنهایی.
+اسکن و تحلیل‌گر از همان مسیر ارزیابی `/signal` استفاده می‌کنند (`chef/signal_engine/pipeline.py`) تا عدد اسکن و عدد دستور یکی باشد:
+
+```
+market.overview → فیلتر حجم → برای هر نماد:
+  market.snapshot → candles(1d,4h,1h,15m,5m) → analysis.build → derivatives.snapshot
+  → signals.evaluate → Opportunity (یا رد با دلیل)
+→ رتبه‌بندی → ذخیره در scan_runs/scan_opportunities → هشدار یک‌باره برای واچ‌لیست
+```
 
 
