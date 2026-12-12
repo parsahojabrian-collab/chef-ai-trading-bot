@@ -195,9 +195,9 @@ def _zones(
                 )
             )
 
-    collected.sort(key=lambda zone: abs((zone.low + zone.high) / 2 - price))
+    collected.sort(key=lambda zone: zone.index, reverse=True)
     kept: list[structure.Zone] = []
-    for zone in collected:
+    for zone in _order_zones(collected, price):
         middle = (zone.low + zone.high) / 2
         too_close = any(
             other.kind == zone.kind and abs((other.low + other.high) / 2 - middle) <= price * 0.0015
@@ -205,7 +205,18 @@ def _zones(
         )
         if not too_close:
             kept.append(zone)
-    return tuple(kept[:6])
+    return tuple(kept[:10])
+
+
+def _order_zones(zones: Sequence[structure.Zone], price: float) -> list[structure.Zone]:
+    """Zones with a width first, because a cluster level cannot hold an entry."""
+    return sorted(
+        zones,
+        key=lambda zone: (
+            float(zone.high) - float(zone.low) <= 0,
+            abs((zone.low + zone.high) / 2 - price),
+        ),
+    )
 
 
 def _tolerance(candles: Sequence[Candle]) -> float:

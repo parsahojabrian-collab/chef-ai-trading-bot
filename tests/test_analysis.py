@@ -269,3 +269,13 @@ def test_the_picture_passes_the_mark_price_to_the_zones(monkeypatch):
     monkeypatch.setattr("chef.analysis.engine._zones", fake_zones)
     build_picture("BTCUSDT", {"1h": make_candles(rising(40))}, at_ms=0, price=123.45)
     assert seen["price"] == 123.45
+
+
+
+def test_zones_with_a_width_come_before_cluster_levels():
+    from chef.analysis.engine import _order_zones
+    from chef.analysis.structure import Zone
+
+    flat = Zone("resistance", 100.0, 100.0, 1, 0)
+    wide = Zone("fvg-bull", 90.0, 95.0, 2, 0)
+    assert _order_zones([flat, wide], 100.0) == [wide, flat]
