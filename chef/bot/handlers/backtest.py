@@ -8,7 +8,7 @@ from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
 from chef.backtest import Params, evaluate_split, paper, store
-from chef.bot import texts
+from chef.bot import texts, ui
 from chef.bot.state import get_state
 from chef.bot.users import current_user_id
 from chef.db import repo
@@ -134,7 +134,8 @@ async def paper_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
         stats = await paper.performance(session, telegram_id)
 
     await update.effective_message.reply_text(
-        texts.paper_text(closed) + "\n\n" + texts.performance_text(stats)
+        texts.paper_text(closed) + "\n\n" + texts.performance_text(stats),
+        reply_markup=ui.menu(),
     )
 
 
@@ -148,7 +149,9 @@ async def performance_command(update: Update, context: ContextTypes.DEFAULT_TYPE
     telegram_id = update.effective_user.id
     async with state.session_factory() as session:
         stats = await paper.performance(session, telegram_id)
-    await update.effective_message.reply_text(texts.performance_text(stats))
+    await update.effective_message.reply_text(
+        texts.performance_text(stats), reply_markup=ui.menu()
+    )
 
 
 def register(application: Application) -> None:

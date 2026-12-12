@@ -7,7 +7,7 @@ import logging
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
-from chef.bot import texts
+from chef.bot import texts, ui
 from chef.bot.state import get_state
 from chef.market import MarketError
 
@@ -34,7 +34,8 @@ async def flow_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         return
 
     await update.effective_message.reply_text(
-        texts.flow_text(flow, snapshot, state.derivatives.liquidation_note())
+        texts.flow_text(flow, snapshot, state.derivatives.liquidation_note()),
+        reply_markup=ui.menu(),
     )
 
 

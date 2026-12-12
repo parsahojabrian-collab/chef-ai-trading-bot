@@ -7,7 +7,7 @@ import logging
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
-from chef.bot import texts
+from chef.bot import texts, ui
 from chef.bot.state import get_state
 from chef.market import MarketError
 
@@ -48,7 +48,8 @@ async def analyze_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     await update.effective_message.reply_text(
         texts.market_analysis(info.symbol, info, snapshot, candles.get("4h", []))
         + "\n\n"
-        + texts.technical_analysis(picture)
+        + texts.technical_analysis(picture),
+        reply_markup=ui.menu(),
     )
 
 
