@@ -22,7 +22,6 @@ GENERIC_ERROR = "خطایی در پردازش درخواست رخ داد. جزئ
 UNKNOWN_COMMAND = "این دستور را نمی‌شناسم. فهرست دستورها: /help"
 
 ENGINE_LINES = (
-    "موتور ریسک و حجم: فاز ۶ — ساخته نشده",
     "اخبار و رویدادها: فاز ۷ — ساخته نشده",
     "بک‌تست و پیپر تریدینگ: فاز ۸ — ساخته نشده",
     "اسکن خودکار بازار: فاز ۹ — ساخته نشده",
@@ -56,6 +55,7 @@ def engines(
     analysis_status: Mapping[str, Any] | None = None,
     derivatives_status: Mapping[str, Any] | None = None,
     signal_status: Mapping[str, Any] | None = None,
+    risk_status: Mapping[str, Any] | None = None,
 ) -> list[str]:
     """One line per engine. «فعال» only when the engine really answered."""
     return [
@@ -80,6 +80,13 @@ def engines(
             signal_status,
             stamp_key="last_at_ms",
             stamp_label="آخرین ارزیابی",
+        ),
+        _engine_line(
+            "موتور ریسک و حجم",
+            "فاز ۶",
+            risk_status,
+            stamp_key="last_at_ms",
+            stamp_label="آخرین محاسبه",
         ),
         *ENGINE_LINES,
     ]
@@ -131,6 +138,7 @@ def status_text(
     analysis: Mapping[str, Any] | None = None,
     derivatives: Mapping[str, Any] | None = None,
     signals: Mapping[str, Any] | None = None,
+    risk: Mapping[str, Any] | None = None,
 ) -> str:
     lines = [
         "وضعیت CHEF AI",
@@ -144,7 +152,7 @@ def status_text(
         "",
         "موتورها:",
     ]
-    lines.extend(f"- {line}" for line in engines(market, analysis, derivatives, signals))
+    lines.extend(f"- {line}" for line in engines(market, analysis, derivatives, signals, risk))
     if runtime.last_error:
         lines.extend(("", f"آخرین خطای ثبت‌شده: {runtime.last_error}"))
     lines.extend(("", "وضعیت هر موتور فقط وقتی «فعال» می‌شود که واقعاً کار کند."))
@@ -594,3 +602,49 @@ def _rr(value: float) -> str:
     if value <= 0:
         return "بی‌معنی (پاداش کمتر از هزینه‌ها)"
     return f"خالص {value:.2f} : ۱"
+
+
+
+def position_text(plan: Any, settings: Settings) -> str:
+    """The sizing result: every input, every cost, and why it was refused."""
+    lines = [
+        f"محاسبه حجم {plan.symbol} ({plan.direction.upper()})",
+        f"وضعیت: {'قابل اجرا' if plan.status == 'OK' else 'رد شد'}",
+    ]
+    if plan.status == "OK":
+        lines.extend(
+            (
+                f"موجودی ثبت‌شده: {plan.balance:,.2f} USDT",
+                (
+                    f"ریسک: {plan.risk_pct:g}٪ = {plan.risk_amount:,.2f} USDT "
+                    f"(سقف {settings.max_risk_per_trade:g}٪)"
+                ),
+                (
+                    f"ورود: {_price(plan.entry)} | حد ضرر: {_price(plan.stop)} | "
+                    f"فاصله: {plan.stop_distance_pct:.2f}٪"
+                ),
+                f"حجم: {plan.quantity:g} | ارزش سفارش: {plan.notional:,.2f} USDT",
+                f"مارجین با اهرم {plan.leverage}: {plan.margin:,.2f} USDT",
+                (
+                    f"کارمزد: {plan.fees:,.2f} | اسلیپیج تخمینی: {plan.slippage:,.2f} | "
+                    f"جمع هزینه: {plan.total_cost:,.2f}"
+                ),
+                f"حداکثر ضرر با هزینه: {plan.max_loss:,.2f} USDT",
+                f"سود انتظاری در TP1: {plan.expected_profit:,.2f} USDT",
+            )
+        )
+    else:
+        lines.append("دلایل رد:")
+        lines.extend(f"- {reason}" for reason in plan.reasons)
+
+    if plan.notes:
+        lines.extend(("", "یادداشت:"))
+        lines.extend(f"- {note}" for note in plan.notes)
+    lines.extend(
+        (
+            "",
+            "این محاسبه است، نه سفارش؛ ثبت سفارش واقعی در فاز ۱ مجاز نیست. "
+            "اهرم جای محاسبه حجم بر اساس ریسک را نمی‌گیرد و حجم هرگز برای جبران ضرر افزایش نمی‌یابد.",
+        )
+    )
+    return "\n".join(lines)

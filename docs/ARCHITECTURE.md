@@ -26,8 +26,9 @@
 | 7 | Derivatives Engine | ۴ | ساخته شد: OI، فاندینگ، Taker، CVD محاسبه‌شده، دفتر سفارش در `chef/derivatives/` |
 | 8 | Liquidity Engine | ۴ | ساخته شد: عمق باند ۰.۵٪، عدم تعادل، اسپرد، دفتر نازک؛ لیکوییدیشن فقط WebSocket |
 | 9 | News Engine | ۷ | نیست |
-| 10 | Signal Engine | ۵ | نیست |
-| 11 | Risk Engine | ۶ | فقط قواعد ورودی (سقف ریسک و اهرم) در تنظیمات و config |
+| 10 | Signal Engine | ۵ | ساخته شد: ستاپ دو طرفه، تأییدها، R:R خالص، وضعیت‌ها و پیگیری |
+| 11 | Risk Engine | ۶ | ساخته شد: حجم بر اساس ریسک، مارجین، سقف‌ها، ضد مارتینگل در `chef/risk/` |
+
 | 12 | Backtesting Engine | ۸ | نیست |
 | 13 | Signal Tracking Engine | ۵/۸ | نیست (جداول از فاز ۵) |
 | 14 | AI Reasoning Engine | ۱۰ | نیست |

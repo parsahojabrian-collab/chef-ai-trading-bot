@@ -215,6 +215,34 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX IF NOT EXISTS idx_signal_updates_signal ON signal_updates (signal_id, at_ms)",
         ),
     ),
+    (
+        5,
+        (
+            """
+            CREATE TABLE IF NOT EXISTS risk_positions (
+                id TEXT PRIMARY KEY,
+                telegram_id BIGINT NOT NULL,
+                signal_id TEXT,
+                symbol TEXT NOT NULL,
+                group_name TEXT NOT NULL,
+                direction TEXT NOT NULL,
+                entry DOUBLE PRECISION NOT NULL,
+                stop DOUBLE PRECISION NOT NULL,
+                tp1 DOUBLE PRECISION,
+                quantity DOUBLE PRECISION NOT NULL,
+                notional DOUBLE PRECISION NOT NULL,
+                margin DOUBLE PRECISION NOT NULL,
+                leverage INTEGER NOT NULL,
+                risk_amount DOUBLE PRECISION NOT NULL,
+                status TEXT NOT NULL,
+                pnl_usd DOUBLE PRECISION,
+                opened_at_ms BIGINT NOT NULL,
+                closed_at_ms BIGINT
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_risk_positions_user ON risk_positions (telegram_id, status, opened_at_ms)",
+        ),
+    ),
 )
 
 

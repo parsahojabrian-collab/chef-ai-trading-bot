@@ -13,6 +13,7 @@ from chef.config import Settings
 from chef.constants import STATE_KEY
 from chef.derivatives import DerivativesService
 from chef.market import MarketDataService
+from chef.risk import RiskEngine
 from chef.security import RateLimiter
 from chef.services.http_server import HttpServer
 from chef.services.runtime import Runtime
@@ -32,6 +33,7 @@ class AppState:
     analysis: TechnicalEngine | None = field(default_factory=TechnicalEngine)
     derivatives: DerivativesService | None = field(default=None)
     signals: SignalEngine | None = field(default_factory=SignalEngine)
+    risk: RiskEngine | None = field(default=None)
 
 
 def default_setting_values(settings: Settings) -> dict[str, Any]:

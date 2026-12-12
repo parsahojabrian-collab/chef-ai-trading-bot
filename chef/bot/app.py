@@ -16,7 +16,17 @@ from telegram.ext import Application, ContextTypes
 
 from chef import __version__
 from chef.bot import middleware, texts
-from chef.bot.handlers import admin, analysis, core, flow, market, settings_cmds, signals, unavailable
+from chef.bot.handlers import (
+    admin,
+    analysis,
+    core,
+    flow,
+    market,
+    position,
+    settings_cmds,
+    signals,
+    unavailable,
+)
 from chef.bot.state import AppState, default_setting_values, get_state
 from chef.config import Settings
 from chef.constants import STATE_KEY
@@ -26,6 +36,7 @@ from chef.db.migrations import run_migrations
 from chef.derivatives import DerivativesService
 from chef.logging_setup import setup_logging
 from chef.market import BinanceFuturesClient, MarketDataService
+from chef.risk import RiskEngine
 from chef.security import RateLimiter
 from chef.services.http_server import HttpServer
 from chef.services.runtime import Runtime
@@ -70,6 +81,7 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
         depth_limit=settings.derivatives_depth_limit,
         thin_book_usdt=settings.derivatives_thin_book_usdt,
     )
+    state.risk = RiskEngine(session_factory=state.session_factory, settings=settings)
 
     middleware.register(application)
     core.register(application)
@@ -77,6 +89,7 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
     analysis.register(application)
     flow.register(application)
     signals.register(application)
+    position.register(application)
     settings_cmds.register(application)
     admin.register(application)
     unavailable.register(application)

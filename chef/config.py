@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     derivatives_thin_book_usdt: float = Field(250_000, gt=0)
     signal_min_net_rr: float = Field(2.0, ge=1, le=10)
     signal_validity_hours: float = Field(12.0, gt=0, le=72)
+    risk_fee_pct: float = Field(0.05, ge=0, le=1)
+    risk_slippage_pct: float = Field(0.03, ge=0, le=1)
+    risk_cooldown_minutes: int = Field(30, ge=0, le=240)
 
     # Webhook mode: set the public https address (the Cloudflare Worker) and a secret.
     # Left empty the bot uses long polling instead.
