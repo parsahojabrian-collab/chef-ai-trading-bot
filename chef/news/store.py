@@ -41,8 +41,9 @@ async def upsert_items(session: AsyncSession, items: Iterable[NewsItem], *, fetc
                 "event_at_ms, reliability, affected, effect, relevance, fetched_at_ms) VALUES "
                 "(:id, :source, :kind, :title, :link, :published_at_ms, :event_at_ms, :reliability, "
                 ":affected, :effect, :relevance, :fetched_at_ms) ON CONFLICT (id) DO UPDATE SET "
-                "title = :title, published_at_ms = :published_at_ms, event_at_ms = :event_at_ms, "
-                "affected = :affected, effect = :effect, relevance = :relevance, fetched_at_ms = :fetched_at_ms"
+                "source = :source, kind = :kind, title = :title, published_at_ms = :published_at_ms, "
+                "event_at_ms = :event_at_ms, reliability = :reliability, affected = :affected, "
+                "effect = :effect, relevance = :relevance, fetched_at_ms = :fetched_at_ms"
             ),
             rows,
         )

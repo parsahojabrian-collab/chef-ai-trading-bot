@@ -177,3 +177,18 @@ def test_only_old_news_says_so():
     text = texts.news_text([], symbol="SOLUSDT", etf_note="ناموجود", unlock_note="ناموجود")
     assert "خبر تازه‌ای" in text
     assert "SOLUSDT" in text
+
+
+
+async def test_a_reclassified_item_is_not_shown_with_its_old_kind(engine):
+    service = NewsService(session_factory=create_session_factory(engine))
+    async with create_session_factory(engine)() as session:
+        await store.upsert_items(
+            session, [item(kind="project", effect="خبر پروژه")], fetched_at_ms=NOW
+        )
+        await store.upsert_items(session, [item(kind="hack", effect="هک")], fetched_at_ms=NOW)
+        await session.commit()
+        rows = await store.latest(session, since_ms=NOW - HOUR, limit=5)
+    assert rows[0]["kind"] == "hack"
+    assert rows[0]["effect"] == "هک"
+    await service.close()
