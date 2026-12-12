@@ -463,5 +463,6 @@ def test_targets_say_when_they_are_only_r_multiples():
     assert decision.candidate is not None
     assert decision.candidate.targets_from_levels is False
     assert decision.candidate.tp1 == pytest.approx(
-        decision.candidate.entry_ref - 2 * (decision.candidate.entry_ref - decision.candidate.stop_loss)
+        decision.candidate.entry_ref
+        + 2 * (decision.candidate.entry_ref - decision.candidate.stop_loss)
     )
