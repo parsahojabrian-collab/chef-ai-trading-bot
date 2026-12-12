@@ -898,11 +898,15 @@ def scan_text(summary: Any, settings: Settings) -> str:
         )
 
     if summary.rejected:
+        shown = summary.rejected[: settings.scan_top_results]
         lines.extend(("", "ردشده‌ها:"))
-        lines.extend(
-            f"- {item.symbol}: {item.reason}"
-            for item in summary.rejected[: settings.scan_top_results]
-        )
+        lines.extend(f"- {item.symbol}: {item.reason}" for item in shown)
+        hidden = len(summary.rejected) - len(shown)
+        if hidden > 0:
+            lines.append(
+                f"- و {hidden} نماد دیگر هم رد شد. برای دیدن دلیل همه، "
+                f"SCAN_TOP_RESULTS را بالاتر از {settings.scan_top_results} بگذار."
+            )
     if summary.notes:
         lines.extend(("", "یادداشت:"))
         lines.extend(f"- {note}" for note in summary.notes)
