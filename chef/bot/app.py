@@ -21,6 +21,7 @@ from chef.bot.handlers import (
     analysis,
     backtest,
     core,
+    dev,
     flow,
     market,
     news,
@@ -102,6 +103,7 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
     position.register(application)
     news.register(application)
     backtest.register(application)
+    dev.register(application)
     settings_cmds.register(application)
     admin.register(application)
     unavailable.register(application)

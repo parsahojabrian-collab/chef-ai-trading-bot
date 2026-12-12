@@ -125,6 +125,7 @@ python3 -m chef.configure --port 8082 --webhook-url https://chef.example.com --a
 | `/backtest BTCUSDT 1h` | بک‌تست نسخه استراتژی با نمونه درون/بیرون‌زمانی و شاخص‌ها |
 | `/paper` | بستن پوزیشن‌های پیپر با کندل و ارزیابی آن‌ها |
 | `/performance` | Win Rate، PF، Expectancy، خالص و حداکثر افت معاملات بسته‌شده |
+| `/dev tests` یا `/dev git` | اجرای تست‌ها یا نمایش نسخه و تغییرات روی همان سرور (فقط ادمین) |
 | `/admin` | پنل مدیریت (فقط `ADMIN_IDS`) |
 | `/maintenance on` / `off` | توقف اضطراری پاسخ‌دهی به کاربران عادی |
 
