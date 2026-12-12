@@ -522,7 +522,7 @@ def signal_text(
                 f"TP1: {_price(candidate.tp1)}",
                 f"TP2: {_price(candidate.tp2)}",
                 (
-                    f"Risk / Reward: خالص {candidate.net_rr:.2f} : ۱ "
+                    f"Risk / Reward: {_rr(candidate.net_rr)} "
                     f"(ناخالص {candidate.gross_rr:.2f}، پس از کارمزد و اسلیپیج)"
                 ),
                 f"Market Structure: {candidate.confirmations.get('ساختار', 'بدون تأیید هم‌جهت')}",
@@ -581,3 +581,11 @@ def signal_list(rows: Sequence[Any]) -> str:
         )
     lines.extend(("", "وضعیت هر سیگنال فقط از کندل‌های بسته بعد از صدور تغییر می‌کند."))
     return "\n".join(lines)
+
+
+
+def _rr(value: float) -> str:
+    """A net ratio that cannot pay for its own costs is not shown as a ratio."""
+    if value <= 0:
+        return "بی‌معنی (پاداش کمتر از هزینه‌ها)"
+    return f"خالص {value:.2f} : ۱"

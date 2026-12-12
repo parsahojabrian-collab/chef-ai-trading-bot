@@ -335,3 +335,46 @@ def test_short_setup_mirrors_the_long_one():
     assert candidate is not None and candidate.direction == "short"
     assert candidate.stop_loss > candidate.entry_ref
     assert candidate.tp1 < candidate.entry_ref
+
+
+
+def test_a_single_price_level_cannot_be_an_entry_zone():
+    flat = (
+        Zone("support", 98.0, 98.0, 5, 0),
+        Zone("resistance", 110.0, 112.0, 8, 0),
+    )
+    decision = evaluate(
+        symbol="BTCUSDT",
+        picture=picture(zones=flat),
+        flow=flow(),
+        candles_by_interval=trigger_candles(),
+        price=100.0,
+        at_ms=1_000,
+    )
+    assert decision.status == NO_TRADE
+    assert decision.candidate is None
+    assert any("پهنا" in reason for reason in decision.reasons)
+
+
+def test_rejection_lists_every_blocker(settings):
+    stalls = {"5m": [candle(101.0), candle(100.5), candle(100.2, open_price=100.9)]}
+    tight = (
+        Zone("support", 96.0, 98.0, 5, 0),
+        Zone("resistance", 100.5, 101.0, 8, 0),
+    )
+    decision = evaluate(
+        symbol="BTCUSDT",
+        picture=picture(zones=tight),
+        flow=flow(),
+        candles_by_interval=stalls,
+        price=100.0,
+        at_ms=1_000,
+    )
+    assert decision.status == NO_TRADE
+    assert any("۵ دقیقه" in reason for reason in decision.reasons)
+    assert any("R:R" in reason for reason in decision.reasons)
+
+
+def test_a_negative_net_ratio_is_not_printed():
+    assert "بی‌معنی" in texts._rr(-0.04)
+    assert "بی‌معنی" not in texts._rr(2.4)

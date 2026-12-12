@@ -109,15 +109,14 @@ def evaluate(
     if candidate is None:
         return SignalDecision(symbol, NO_TRADE, direction, None, tuple(blockers), at_ms, risk_pct)
     if candidate.net_rr < min_net_rr:
-        return SignalDecision(
-            symbol,
-            NO_TRADE,
-            direction,
-            candidate,
-            (f"R:R خالص {candidate.net_rr:.2f} کمتر از {min_net_rr:g} است",),
-            at_ms,
-            risk_pct,
-        )
+        reasons = list(candidate.blockers)
+        if candidate.net_rr <= 0:
+            reasons.append("پاداش کمتر از کارمزد و اسلیپیج است، پس R:R خالص بی‌معنی است")
+        else:
+            reasons.append(f"R:R خالص {candidate.net_rr:.2f} کمتر از {min_net_rr:g} است")
+        if candidate.gross_rr < min_net_rr:
+            reasons.append(f"R:R ناخالص {candidate.gross_rr:.2f} هم کمتر از {min_net_rr:g} است")
+        return SignalDecision(symbol, NO_TRADE, direction, candidate, tuple(reasons), at_ms, risk_pct)
     if candidate.blockers:
         return SignalDecision(symbol, WAIT, direction, candidate, candidate.blockers, at_ms, risk_pct)
     return SignalDecision(symbol, ACTIVE, direction, candidate, (), at_ms, risk_pct)
@@ -149,6 +148,8 @@ def _candidate(
 ) -> tuple[Candidate | None, list[str]]:
     entry_low = float(getattr(zone, "low"))
     entry_high = float(getattr(zone, "high"))
+    if entry_high - entry_low < atr * 0.05:
+        return None, ["ناحیه معاملاتی یک سطح تکی است و پهنای ورود ندارد"]
     entry_ref = entry_high if direction == "long" else entry_low
     if direction == "long":
         stop_loss = entry_low - atr * STOP_BUFFER_ATR
