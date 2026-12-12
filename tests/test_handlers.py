@@ -7,7 +7,7 @@ from telegram.ext import ApplicationHandlerStop, CommandHandler
 
 from chef.bot import middleware
 from chef.bot.app import build_application
-from chef.bot.handlers import admin, core, settings_cmds, unavailable
+from chef.bot.handlers import admin, core, scanner, settings_cmds
 from chef.bot.state import AppState, default_setting_values
 from chef.constants import FLAG_MAINTENANCE, STATE_KEY, USER_KEY
 from chef.db import repo
@@ -188,10 +188,10 @@ async def test_status_reports_engines_honestly(state):
     assert "سفارش‌گذاری واقعی: قفل" in text
 
 
-async def test_unavailable_command_names_its_phase(state):
+async def test_scan_without_an_engine_says_so(state):
     update, message = make_update()
-    await unavailable.make_handler("scan")(update, make_context(state))
-    assert "فاز 9" in message.sent[0]
+    await scanner.scan_command(update, make_context(state))
+    assert "پیکربندی نشده" in message.sent[0]
 
 
 def test_application_registers_every_phase1_command(settings, engine):
@@ -205,7 +205,8 @@ def test_application_registers_every_phase1_command(settings, engine):
     expected = {
         "start", "help", "status", "settings", "risk", "leverage", "balance", "admin",
         "scan", "flow", "signal", "signals", "position", "news", "backtest", "paper",
-        "performance", "dev",
+        "performance", "dev", "ask", "report", "watchlist", "analyze", "maintenance",
+        "market", "btc", "eth",
     }
     assert expected <= names
     assert len(application.handlers[-1]) == 1  # the gate middleware

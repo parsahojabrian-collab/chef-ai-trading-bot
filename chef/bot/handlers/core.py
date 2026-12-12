@@ -46,6 +46,8 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             risk=state.risk.status() if state.risk is not None else None,
             news=state.news.status() if state.news is not None else None,
             backtest=state.backtest.status() if state.backtest is not None else None,
+            scanner=state.scanner.status() if state.scanner is not None else None,
+            analyst=state.analyst.status() if state.analyst is not None else None,
         )
     )
 

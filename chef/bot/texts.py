@@ -2,13 +2,19 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from typing import Any
 
 from chef.config import Settings
 from chef.derivatives import book_reading, funding_reading, oi_reading
-from chef.news import KIND_LABELS
+from chef.news import (
+    ETF_FLOWS_UNAVAILABLE,
+    KIND_LABELS,
+    TOKEN_UNLOCKS_UNAVAILABLE,
+)
+from chef.scanner.models import ALERT_LABELS
 from chef.services.runtime import format_uptime
 from chef.signal_engine import ACTIVE, NO_TRADE, WAIT
 
@@ -21,11 +27,6 @@ RATE_LIMITED = "تعداد درخواست‌ها زیاد است. یک دقیق�
 MAINTENANCE_USER = "سیستم موقتاً در حالت تعمیر است. لطفاً بعداً تلاش کن."
 GENERIC_ERROR = "خطایی در پردازش درخواست رخ داد. جزئیات در لاگ سرور ثبت شد؛ دوباره تلاش کن."
 UNKNOWN_COMMAND = "این دستور را نمی‌شناسم. فهرست دستورها: /help"
-
-ENGINE_LINES = (
-    "اسکن خودکار بازار: فاز ۹ — ساخته نشده",
-    "تحلیل‌گر هوشمند: فاز ۱۰ — ساخته نشده",
-)
 
 
 def _engine_line(
@@ -57,6 +58,8 @@ def engines(
     risk_status: Mapping[str, Any] | None = None,
     news_status: Mapping[str, Any] | None = None,
     backtest_status: Mapping[str, Any] | None = None,
+    scanner_status: Mapping[str, Any] | None = None,
+    analyst_status: Mapping[str, Any] | None = None,
 ) -> list[str]:
     """One line per engine. «فعال» only when the engine really answered."""
     return [
@@ -103,7 +106,20 @@ def engines(
             stamp_key="last_at_ms",
             stamp_label="آخرین اجرا",
         ),
-        *ENGINE_LINES,
+        _engine_line(
+            "اسکن خودکار بازار",
+            "فاز ۹",
+            scanner_status,
+            stamp_key="last_at_ms",
+            stamp_label="آخرین اسکن",
+        ),
+        _engine_line(
+            "تحلیل‌گر هوشمند",
+            "فاز ۱۰",
+            analyst_status,
+            stamp_key="last_at_ms",
+            stamp_label="آخرین پاسخ",
+        ),
     ]
 
 
@@ -112,8 +128,9 @@ def welcome(name: str | None = None) -> str:
     return (
         f"سلام{who}.\n"
         "من CHEF AI هستم؛ دستیار تحلیل بازار ارزهای دیجیتال.\n\n"
-        "نسخه فعلی: فاز ۱ (زیرساخت، کاربر، تنظیمات، ریسک) و فاز ۲ (داده بازار Binance USD-M) فعال است. "
-        "تحلیل و سیگنال از فاز ۳ شروع می‌شود، پس هیچ ستاپ یا سیگنالی تولید نمی‌کنم.\n\n"
+        "نسخه فعلی: فاز ۱ تا ۱۰. داده بازار، تحلیل ساختار، مشتقات، سیگنال، ریسک، اخبار، "
+        "بک‌تست، اسکن خودکار و تحلیل‌گر فعال‌اند؛ سفارش‌گذاری واقعی قفل است و هیچ سیگنالی "
+        "بدون تأیید کافی صادر نمی‌شود.\n\n"
         "/help راهنما\n"
         "/status وضعیت سیستم\n"
         "/settings تنظیمات شما"
@@ -131,13 +148,23 @@ def help_text(settings: Settings) -> str:
         "/market نمای بازار USD-M از Binance\n"
         "/btc و /eth قیمت و فاندینگ و OI بیت‌کوین و اتریوم\n"
         "/analyze BTCUSDT داده یک ارز مشخص\n"
+        "/flow BTCUSDT مشتقات، نقدینگی و دفتر سفارش\n"
+        "/signal BTCUSDT ستاپ با حد ضرر، تارگت و R:R خالص\n"
+        "/signals آخرین سیگنال‌های ثبت‌شده\n"
+        "/position BTCUSDT محاسبه حجم از ریسک شما\n"
+        "/scan [تعداد] اسکن بازار و رتبه‌بندی شواهد\n"
+        "/watchlist [add|remove SYMBOL] ارزهای تحت نظر و هشدارها\n"
+        "/news [SYMBOL] اخبار با منبع و زمان\n"
+        "/backtest BTCUSDT 1h بک‌تست و ارزیابی\n"
+        "/paper و /performance پیپر تریدینگ و نتیجه\n"
+        "/ask پرسش آزاد از تحلیل‌گر\n"
+        "/report daily|weekly گزارش روزانه یا هفتگی\n"
         f"/risk 0.5 درصد ریسک هر معامله (سقف {settings.max_risk_per_trade:g}٪ سرمایه)\n"
         f"/leverage 3 اهرم (سقف {settings.default_max_leverage} برابر)\n"
         "/balance 1000 ثبت موجودی حساب (اختیاری) و /balance clear برای حذف\n"
         "/admin پنل مدیریت (فقط ادمین)\n"
         "/dev tests اجرای تست‌های پروژه روی همین نسخه (فقط ادمین)\n\n"
-        "دستورهایی که در فازهای بعدی فعال می‌شوند:\n"
-        "/scan /signals /performance /news /watchlist /position /history\n\n"
+        "بدون /ask هم می‌توانی مستقیم بنویسی؛ مثلاً «الان سیگنال داریم؟» یا «بیت‌کوین رو تحلیل کن».\n\n"
         "قاعده ثابت: بدون داده معتبر و تأیید کافی سیگنالی صادر نمی‌شود و پاسخ درست «معامله نکن» است."
     )
 
@@ -157,6 +184,8 @@ def status_text(
     risk: Mapping[str, Any] | None = None,
     news: Mapping[str, Any] | None = None,
     backtest: Mapping[str, Any] | None = None,
+    scanner: Mapping[str, Any] | None = None,
+    analyst: Mapping[str, Any] | None = None,
 ) -> str:
     lines = [
         "وضعیت CHEF AI",
@@ -171,7 +200,10 @@ def status_text(
         "موتورها:",
     ]
     lines.extend(
-        f"- {line}" for line in engines(market, analysis, derivatives, signals, risk, news, backtest)
+        f"- {line}"
+        for line in engines(
+            market, analysis, derivatives, signals, risk, news, backtest, scanner, analyst
+        )
     )
     if runtime.last_error:
         lines.extend(("", f"آخرین خطای ثبت‌شده: {runtime.last_error}"))
@@ -815,3 +847,417 @@ def performance_text(stats: Mapping[str, Any]) -> str:
         )
     )
     return "\n".join(lines)
+
+
+
+def _rr_value(value: float | None) -> str:
+    return "—" if value is None else f"{value:.2f}"
+
+
+def _atr_multiple(value: float | None) -> str:
+    return "—" if value is None else f"{value:.2f}×ATR"
+
+
+def scan_busy() -> str:
+    return "اسکن قبلی هنوز تمام نشده است؛ نتیجه همان اسکن را چند لحظه بعد ببین."
+
+
+def scan_too_soon(seconds: float) -> str:
+    return (
+        f"اسکن بعدی {max(int(seconds), 1)} ثانیه دیگر ممکن است. "
+        "اسکن پشت سر هم سهمیه درخواست صرافی را می‌سوزاند."
+    )
+
+
+def scan_text(summary: Any, settings: Settings) -> str:
+    """The scan report: evidence order, the rejects and their reasons."""
+    lines = [
+        "اسکن بازار USD-M",
+        (
+            f"زمان: {_format_ms(summary.finished_at_ms)} | "
+            f"نمادهای بررسی‌شده: {summary.scanned}"
+        ),
+        (
+            f"فرصت‌ها: {len(summary.opportunities)} | ACTIVE: {len(summary.active)} | "
+            f"WAIT: {len(summary.waiting)} | ردشده: {len(summary.rejected)}"
+        ),
+    ]
+    if summary.opportunities:
+        lines.extend(("", "بهترین فرصت‌ها (مرتب بر کیفیت شواهد):"))
+        for index, item in enumerate(summary.opportunities[: settings.scan_top_results], start=1):
+            lines.append(
+                f"{index}) {item.symbol} {str(item.direction or '—').upper()} | {item.status} | "
+                f"R:R خالص {_rr_value(item.net_rr)} | فاصله {_atr_multiple(item.distance_atr)} | "
+                f"تأییدها {item.confirmations} | امتیاز {item.score:.2f}"
+            )
+            if item.reason:
+                lines.append(f"   دلیل: {item.reason}")
+    else:
+        lines.extend(
+            ("", "در حال حاضر ستاپی با تأیید کافی و R:R مناسب پیدا نشد. معامله نکن.")
+        )
+
+    if summary.rejected:
+        lines.extend(("", "ردشده‌ها:"))
+        lines.extend(
+            f"- {item.symbol}: {item.reason}"
+            for item in summary.rejected[: settings.scan_top_results]
+        )
+    if summary.notes:
+        lines.extend(("", "یادداشت:"))
+        lines.extend(f"- {note}" for note in summary.notes)
+    lines.extend(
+        (
+            "",
+            "این رتبه‌بندی احتمال موفقیت نیست؛ فقط ترتیب کیفیت شواهد است. "
+            "ورود فقط با ستاپ ACTIVE و حجم با /position ساخته می‌شود.",
+        )
+    )
+    return "\n".join(lines)
+
+
+def watchlist_text(symbols: Sequence[str]) -> str:
+    if not symbols:
+        return (
+            "واچ‌لیست خالی است.\n"
+            "افزودن: /watchlist add BTC\n"
+            "هشدارها فقط برای ارزهای همین فهرست فرستاده می‌شود."
+        )
+    lines = ["واچ‌لیست شما:"]
+    lines.extend(f"- {symbol}" for symbol in symbols)
+    lines.extend(
+        ("", "افزودن: /watchlist add ETH | حذف: /watchlist remove BTC")
+    )
+    return "\n".join(lines)
+
+
+def watchlist_usage() -> str:
+    return "استفاده: /watchlist add BTC یا /watchlist remove BTC | /watchlist برای دیدن فهرست"
+
+
+def watch_added(symbol: str) -> str:
+    return (
+        f"{symbol} به واچ‌لیست اضافه شد. "
+        "هشدار نزدیک‌شدن به ورود، تأیید، ابطال و رسیدن به تارگت برای همین ارز فرستاده می‌شود."
+    )
+
+
+def watch_removed(symbol: str) -> str:
+    return f"{symbol} از واچ‌لیست حذف شد."
+
+
+def alert_text(alert: Any) -> str:
+    label = getattr(alert, "label", None) or ALERT_LABELS.get(alert.kind, alert.kind)
+    lines = [
+        "CHEF AI | ALERT",
+        f"Symbol: {alert.symbol}",
+        f"Event: {label}",
+    ]
+    if alert.detail:
+        lines.append(f"Detail: {alert.detail}")
+    lines.extend(
+        (
+            "زمان: " + _format_ms(int(time.time() * 1000)),
+            "",
+            "این هشدار است، نه سیگنال جدید. تصمیم ورود فقط با ستاپ ACTIVE و حجم با /position است.",
+        )
+    )
+    return "\n".join(lines)
+
+
+def analyst_usage() -> str:
+    return (
+        "پرسشت را بعد از /ask بنویس؛ نمونه: /ask الان سیگنال داریم؟\n"
+        "می‌توانی بدون دستور هم مستقیم بنویسی. /help فهرست کامل است."
+    )
+
+
+def report_usage() -> str:
+    return "استفاده: /report daily یا /report weekly"
+
+
+def analyst_help() -> str:
+    return (
+        "تحلیل‌گر CHEF AI\n\n"
+        "پرسش‌هایی که می‌فهمم:\n"
+        "- «الان سیگنال داریم؟» → اسکن بازار و رتبه‌بندی شواهد\n"
+        "- «بیت‌کوین رو تحلیل کن» یا «BTCUSDT چطوره؟» → تحلیل از بالا به پایین\n"
+        "- «ریسک بیت‌کوین چقدر باشه؟» → حجم پیش‌نمایش از موجودی ثبت‌شده\n"
+        "- «خبر چی؟» → اخبار با منبع و زمان\n"
+        "- «عملکردت چطور بوده؟» → نتیجه پیپر تریدینگ\n"
+        "- «گزارش هفتگی» → آمار ثبت‌شده\n"
+        "- «وضعیت بازار» → نمای بازار و آخرین اسکن\n"
+        "- «واچ‌لیست» → ارزهای تحت نظر\n\n"
+        "دستورها: /ask پرسش | /report daily|weekly | /scan | /watchlist | /signal\n"
+        "من فقط از داده واقعی موتورها جواب می‌دهم؛ اگر داده‌ای نبود همان را می‌گویم و نتیجه نمی‌سازم."
+    )
+
+
+def report_text(
+    report: Mapping[str, Any],
+    *,
+    stats: Mapping[str, Any] | None = None,
+    missing: Sequence[str] = (),
+) -> str:
+    """Only recorded rows: signals issued, paper results and alerts sent."""
+    signals = report.get("signals") or {}
+    positions = report.get("positions") or {}
+    alerts = report.get("alerts") or {}
+    lines = [
+        f"گزارش {report.get('label', 'روزانه')} CHEF AI",
+        (
+            f"بازه: {_format_ms(report.get('since_ms'))} تا "
+            f"{_format_ms(report.get('at_ms'))}"
+        ),
+        "",
+        "سیگنال‌های صادرشده:",
+    ]
+    if signals:
+        lines.extend(f"- {status}: {count}" for status, count in signals.items())
+    else:
+        lines.append("- در این بازه سیگنالی ثبت نشده")
+
+    lines.extend(("", "پوزیشن‌های پیپر بسته‌شده:"))
+    if positions.get("trades"):
+        lines.append(
+            f"- {int(positions['trades'])} معامله | برد {int(positions.get('wins', 0))} | "
+            f"سود/زیان {float(positions.get('pnl', 0.0)):+,.2f} USDT"
+        )
+    else:
+        lines.append("- معامله بسته‌شده‌ای در این بازه نیست")
+
+    lines.extend(("", "هشدارها:"))
+    if alerts:
+        lines.extend(
+            f"- {ALERT_LABELS.get(kind, kind)}: {count}" for kind, count in alerts.items()
+        )
+    else:
+        lines.append("- هشداری در این بازه ارسال نشده")
+
+    if stats and stats.get("trades"):
+        lines.extend(
+            (
+                "",
+                (
+                    f"پیپر از ابتدا: {int(stats['trades'])} معامله | "
+                    f"برد {float(stats['win_rate']):.1f}٪ | "
+                    f"سود/زیان {float(stats['net_pnl']):+,.2f} USDT"
+                ),
+            )
+        )
+    if missing:
+        lines.extend(("", "داده‌های ناقص:"))
+        lines.extend(f"- {item}" for item in missing)
+    lines.extend(
+        (
+            "",
+            "این اعداد فقط از رکوردهای ثبت‌شده ساخته شده‌اند؛ هیچ معامله‌ای حذف یا دستکاری نشده است.",
+        )
+    )
+    return "\n".join(lines)
+
+
+def _decision_line(status: str) -> str:
+    if status == ACTIVE:
+        return "تصمیم: ستاپ کامل است؛ ورود فقط با حد ضرر همین تحلیل و حجم فاز ۶."
+    if status == WAIT:
+        return "تصمیم: معامله نکن؛ تا تکمیل تأییدها صبر کن."
+    return "تصمیم: معامله نکن (NO TRADE)."
+
+
+def _analyst_missing(answer: Any) -> str:
+    lines = [
+        "پاسخ CHEF AI",
+        "برای این پرسش داده کافی نداشتم، پس نتیجه‌ای نمی‌سازم.",
+    ]
+    if answer.missing:
+        lines.extend(f"- {item}" for item in answer.missing)
+    lines.extend(
+        (
+            "",
+            f"ابزارهای استفاده‌شده: {', '.join(answer.tools_used) or 'هیچ'}",
+            f"زمان داده: {_format_ms(answer.at_ms)}",
+        )
+    )
+    return "\n".join(lines)
+
+
+def _analyst_market(answer: Any, settings: Settings) -> str:
+    lines = ["نمای بازار CHEF AI", f"زمان: {_format_ms(answer.at_ms)}"]
+    if answer.overview:
+        lines.append("")
+        lines.extend(
+            (
+                f"{row.symbol}: {_price(row.mark_price)} | {_pct(row.price_change_pct_24h)} | "
+                f"حجم {_volume(row.quote_volume_24h)} | فاندینگ {_funding(row.funding_rate)}"
+            )
+            for row in answer.overview
+        )
+    if answer.scan is not None:
+        lines.extend(
+            (
+                "",
+                (
+                    f"آخرین اسکن: {_format_ms(answer.scan.finished_at_ms)} | "
+                    f"بررسی {answer.scan.scanned} نماد | ACTIVE {len(answer.scan.active)} | "
+                    f"WAIT {len(answer.scan.waiting)}"
+                ),
+            )
+        )
+        for item in answer.scan.opportunities[: settings.scan_top_results]:
+            lines.append(
+                f"- {item.symbol} {str(item.direction or '—').upper()} | {item.status} | "
+                f"R:R خالص {_rr_value(item.net_rr)} | تأییدها {item.confirmations}"
+            )
+    else:
+        lines.extend(("", "اسکنی ثبت نشده؛ /scan را بزن."))
+
+    if answer.missing:
+        lines.extend(("", "داده‌های ناقص:"))
+        lines.extend(f"- {item}" for item in answer.missing)
+    lines.extend(
+        (
+            "",
+            "این نما داده است، نه سیگنال؛ ستاپ و R:R از /signal و /scan می‌آید.",
+        )
+    )
+    return "\n".join(lines)
+
+
+def _analyst_performance(answer: Any) -> str:
+    lines = [performance_text(answer.stats or {})]
+    if answer.missing:
+        lines.extend(("", "داده‌های ناقص:"))
+        lines.extend(f"- {item}" for item in answer.missing)
+    return "\n".join(lines)
+
+
+def _analyst_symbol(answer: Any) -> str:
+    evaluation = answer.evaluation
+    snapshot = evaluation.snapshot
+    picture = evaluation.picture
+    decision = evaluation.decision
+    candidate = decision.candidate
+
+    lines = [
+        f"تحلیل CHEF برای {evaluation.symbol}",
+        (
+            f"داده: مارک {_price(snapshot.mark_price)} | "
+            f"تغییر ۲۴ ساعته {_pct(snapshot.price_change_pct_24h)} | "
+            f"زمان {_format_ms(evaluation.at_ms)}"
+        ),
+        (
+            f"جهت تایم‌فریم بالاتر: {DIRECTION_FA.get(picture.bias, 'نامشخص')} "
+            f"(منبع: {', '.join(picture.bias_sources) or 'داده کافی نیست'})"
+        ),
+    ]
+    if answer.note:
+        lines.append(answer.note)
+
+    if candidate is not None:
+        lines.extend(
+            (
+                "",
+                (
+                    f"سناریوی {str(candidate.direction).upper()}: ورود "
+                    f"{_price(candidate.entry_low)} تا {_price(candidate.entry_high)} | "
+                    f"حد ضرر {_price(candidate.stop_loss)} | TP1 {_price(candidate.tp1)} | "
+                    f"TP2 {_price(candidate.tp2)}"
+                ),
+                f"R:R: {_rr(candidate.net_rr)} (ناخالص {candidate.gross_rr:.2f})",
+                (
+                    "مقایسه LONG و SHORT: سناریوی بررسی‌شده "
+                    f"{str(candidate.direction).upper()} است؛ سناریوی مقابل تنها با شکست "
+                    "همان سطح ابطال معتبر می‌شود."
+                ),
+            )
+        )
+    else:
+        lines.extend(("", "سناریو: هیچ ناحیه معتبری برای LONG یا SHORT پیدا نشد."))
+
+    if answer.opposing:
+        lines.append(f"سناریوی مخالف: {answer.opposing}")
+    if picture.invalidation:
+        lines.extend(f"ابطال: {item}" for item in picture.invalidation)
+
+    if answer.contradictions:
+        lines.extend(("", "تناقض‌ها:"))
+        lines.extend(f"- {item}" for item in answer.contradictions)
+    if answer.news_gate:
+        lines.extend(("", "هشدار رویداد:"))
+        lines.extend(f"- {item}" for item in answer.news_gate)
+
+    lines.extend(("", f"وضعیت: {decision.status}"))
+    if decision.reasons:
+        lines.extend(f"- {reason}" for reason in decision.reasons)
+    lines.append(_decision_line(decision.status))
+
+    if answer.plan is not None:
+        plan = answer.plan
+        if plan.status == "OK":
+            lines.extend(
+                (
+                    "",
+                    "حجم پیش‌نمایش بر اساس ریسک ثبت‌شده شما:",
+                    (
+                        f"حجم {plan.quantity:g} | ارزش {plan.notional:,.2f} USDT | "
+                        f"مارجین {plan.margin:,.2f} | حداکثر ضرر {plan.max_loss:,.2f} USDT"
+                    ),
+                    "این پیش‌نمایش است و پوزیشنی ثبت نمی‌شود؛ ثبت از /position انجام می‌شود.",
+                )
+            )
+        else:
+            lines.extend(("", "حجم محاسبه نشد:"))
+            lines.extend(f"- {reason}" for reason in plan.reasons)
+    elif answer.limit_reasons:
+        lines.extend(("", "حجم و محدودیت‌ها:"))
+        lines.extend(f"- {reason}" for reason in answer.limit_reasons)
+
+    if answer.missing:
+        lines.extend(("", "داده‌های ناقص:"))
+        lines.extend(f"- {item}" for item in answer.missing)
+    lines.extend(
+        (
+            "",
+            f"ابزارهای استفاده‌شده: {', '.join(answer.tools_used) or 'هیچ'}",
+            (
+                "این پاسخ از داده واقعی موتورها ساخته شده است، نه از حافظه مدل زبانی؛ "
+                "هیچ سود قطعی یا نرخ برد تضمینی اعلام نمی‌شود."
+            ),
+            f"زمان داده: {_format_ms(answer.at_ms)}",
+        )
+    )
+    return "\n".join(lines)
+
+
+def analyst_text(answer: Any, settings: Settings) -> str:
+    """One dispatcher over the answer kinds; every number came from a tool call."""
+    intent = answer.intent
+    if intent == "help":
+        return analyst_help()
+    if intent == "unknown":
+        return analyst_help()
+    if intent == "scan":
+        return scan_text(answer.scan, settings) if answer.scan is not None else _analyst_missing(answer)
+    if intent == "report":
+        return report_text(
+            answer.report or {}, stats=answer.stats, missing=answer.missing
+        )
+    if intent == "news":
+        if not answer.news and not answer.news_gate:
+            return _analyst_missing(answer)
+        return news_text(
+            answer.news,
+            symbol=answer.symbol,
+            etf_note=ETF_FLOWS_UNAVAILABLE,
+            unlock_note=TOKEN_UNLOCKS_UNAVAILABLE,
+        )
+    if intent == "performance":
+        return _analyst_performance(answer)
+    if intent == "market":
+        return _analyst_market(answer, settings)
+    if intent == "watchlist":
+        return watchlist_text(answer.watchlist)
+    if answer.evaluation is None:
+        return _analyst_missing(answer)
+    return _analyst_symbol(answer)

@@ -15,10 +15,13 @@ from telegram.error import InvalidToken, NetworkError, TimedOut
 from telegram.ext import Application, ContextTypes
 
 from chef import __version__
+from chef.analysis import TechnicalEngine
+from chef.analyst import Analyst, AnalystTools
 from chef.bot import middleware, texts
 from chef.bot.handlers import (
     admin,
     analysis,
+    analyst,
     backtest,
     core,
     dev,
@@ -26,9 +29,9 @@ from chef.bot.handlers import (
     market,
     news,
     position,
+    scanner,
     settings_cmds,
     signals,
-    unavailable,
 )
 from chef.bot.state import AppState, default_setting_values, get_state
 from chef.config import Settings
@@ -41,9 +44,12 @@ from chef.logging_setup import setup_logging
 from chef.market import BinanceFuturesClient, MarketDataService
 from chef.news import NewsService
 from chef.risk import RiskEngine
+from chef.scanner import Alert, MarketScanner, ScannerService
 from chef.security import RateLimiter
 from chef.services.http_server import HttpServer
 from chef.services.runtime import Runtime
+from chef.services.scheduler import PeriodicTask
+from chef.signal_engine import SignalEngine
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +85,11 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
         session_factory=state.session_factory,
         max_age_seconds=settings.market_snapshot_max_age_seconds,
     )
+    # The scanner and the analyst share the same engines the commands use.
+    analysis_engine = state.analysis or TechnicalEngine()
+    signals_engine = state.signals or SignalEngine()
+    state.analysis = analysis_engine
+    state.signals = signals_engine
     state.derivatives = DerivativesService(
         client=client,
         session_factory=state.session_factory,
@@ -93,6 +104,37 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
         timeout_seconds=settings.news_timeout_seconds,
         proxy=settings.market_proxy_url or None,
     )
+    state.scanner = ScannerService(
+        scanner=MarketScanner(
+            market=state.market,
+            derivatives=state.derivatives,
+            analysis=analysis_engine,
+            signals=signals_engine,
+            risk_pct=settings.risk_per_trade_default,
+            min_net_rr=settings.signal_min_net_rr,
+            min_quote_volume=settings.scan_min_quote_volume,
+            max_spread_pct=settings.scan_max_spread_pct,
+        ),
+        market=state.market,
+        session_factory=state.session_factory,
+        settings=settings,
+        deliver=_alert_sender(application),
+    )
+    state.analyst = Analyst(
+        tools=AnalystTools(
+            market=state.market,
+            analysis=analysis_engine,
+            derivatives=state.derivatives,
+            signals=signals_engine,
+            news=state.news,
+            risk=state.risk,
+            scanner=state.scanner,
+            session_factory=state.session_factory,
+            settings=settings,
+        ),
+        session_factory=state.session_factory,
+        settings=settings,
+    )
 
     middleware.register(application)
     core.register(application)
@@ -103,15 +145,23 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
     position.register(application)
     news.register(application)
     backtest.register(application)
+    scanner.register(application)
+    analyst.register(application)
     dev.register(application)
     settings_cmds.register(application)
     admin.register(application)
-    unavailable.register(application)
 
     application.add_error_handler(on_error)
     application.post_init = post_init
     application.post_shutdown = post_shutdown
     return application
+
+
+def _alert_sender(application: Application):
+    async def deliver(telegram_id: int, alert: Alert) -> None:
+        await application.bot.send_message(chat_id=telegram_id, text=texts.alert_text(alert))
+
+    return deliver
 
 
 def _probe(state: AppState):
@@ -139,17 +189,29 @@ async def post_init(application: Application) -> None:
         webhook_secret=state.settings.webhook_secret if webhook else None,
     )
     await state.http.start()
+
+    if state.scanner is not None and state.settings.scan_auto_enabled:
+        state.scheduler = PeriodicTask(
+            action=state.scanner.auto_scan,
+            interval_seconds=state.settings.scan_interval_minutes * 60,
+            name="chef-scan",
+        )
+        state.scheduler.start()
+
     logger.info(
-        "CHEF %s ready (env=%s, db_ok=%s, mode=%s)",
+        "CHEF %s ready (env=%s, db_ok=%s, mode=%s, auto_scan=%s)",
         state.runtime.version,
         state.settings.environment,
         state.runtime.db_ok,
         "webhook" if webhook else "polling",
+        state.settings.scan_auto_enabled,
     )
 
 
 async def post_shutdown(application: Application) -> None:
     state = get_state(application)
+    if state.scheduler is not None:
+        await state.scheduler.stop()
     if state.http is not None:
         await state.http.stop()
     if state.news is not None:

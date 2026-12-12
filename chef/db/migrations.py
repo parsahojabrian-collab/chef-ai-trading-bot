@@ -302,6 +302,77 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX IF NOT EXISTS idx_backtest_trades_run ON backtest_trades (run_id, entry_ms)",
         ),
     ),
+    (
+        8,
+        (
+            """
+            CREATE TABLE IF NOT EXISTS scan_runs (
+                id TEXT PRIMARY KEY,
+                started_at_ms BIGINT NOT NULL,
+                finished_at_ms BIGINT NOT NULL,
+                scanned INTEGER NOT NULL,
+                active INTEGER NOT NULL,
+                waiting INTEGER NOT NULL,
+                rejected INTEGER NOT NULL,
+                note TEXT
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS scan_opportunities (
+                id TEXT PRIMARY KEY,
+                run_id TEXT NOT NULL,
+                symbol TEXT NOT NULL,
+                direction TEXT,
+                status TEXT NOT NULL,
+                net_rr DOUBLE PRECISION,
+                distance_atr DOUBLE PRECISION,
+                confirmations INTEGER NOT NULL,
+                score DOUBLE PRECISION NOT NULL,
+                reason TEXT,
+                created_at_ms BIGINT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_scan_opportunities_run ON scan_opportunities (run_id, score)",
+            """
+            CREATE TABLE IF NOT EXISTS watchlist (
+                telegram_id BIGINT NOT NULL,
+                symbol TEXT NOT NULL,
+                created_at_ms BIGINT NOT NULL,
+                PRIMARY KEY (telegram_id, symbol)
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS scanner_alerts (
+                id TEXT PRIMARY KEY,
+                telegram_id BIGINT NOT NULL,
+                symbol TEXT NOT NULL,
+                signal_id TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                detail TEXT,
+                created_at_ms BIGINT NOT NULL,
+                UNIQUE (telegram_id, symbol, signal_id, kind)
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_scanner_alerts_user ON scanner_alerts (telegram_id, created_at_ms)",
+        ),
+    ),
+    (
+        9,
+        (
+            """
+            CREATE TABLE IF NOT EXISTS analyst_messages (
+                id TEXT PRIMARY KEY,
+                telegram_id BIGINT NOT NULL,
+                role TEXT NOT NULL,
+                text TEXT NOT NULL,
+                intent TEXT,
+                symbol TEXT,
+                created_at_ms BIGINT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_analyst_messages_user ON analyst_messages (telegram_id, created_at_ms)",
+        ),
+    ),
 )
 
 

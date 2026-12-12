@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from telegram.ext import Application
 
 from chef.analysis import TechnicalEngine
+from chef.analyst import Analyst
 from chef.backtest import BacktestEngine
 from chef.config import Settings
 from chef.constants import STATE_KEY
@@ -16,9 +17,11 @@ from chef.derivatives import DerivativesService
 from chef.market import MarketDataService
 from chef.news import NewsService
 from chef.risk import RiskEngine
+from chef.scanner import ScannerService
 from chef.security import RateLimiter
 from chef.services.http_server import HttpServer
 from chef.services.runtime import Runtime
+from chef.services.scheduler import PeriodicTask
 from chef.signal_engine import SignalEngine
 
 
@@ -38,6 +41,9 @@ class AppState:
     risk: RiskEngine | None = field(default=None)
     news: NewsService | None = field(default=None)
     backtest: BacktestEngine | None = field(default_factory=BacktestEngine)
+    scanner: ScannerService | None = field(default=None)
+    analyst: Analyst | None = field(default=None)
+    scheduler: PeriodicTask | None = field(default=None)
 
 
 def default_setting_values(settings: Settings) -> dict[str, Any]:

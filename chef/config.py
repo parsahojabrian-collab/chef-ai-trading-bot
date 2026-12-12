@@ -50,6 +50,15 @@ class Settings(BaseSettings):
     backtest_min_trades: int = Field(5, ge=3, le=100)
     backtest_min_candles: int = Field(200, ge=100, le=1000)
     paper_timeout_hours: int = Field(48, ge=1, le=720)
+    scan_max_symbols: int = Field(10, ge=3, le=30)
+    scan_min_quote_volume: float = Field(50_000_000, gt=0)
+    scan_max_spread_pct: float = Field(0.1, gt=0, le=5)
+    scan_min_seconds_between: int = Field(60, ge=10, le=3600)
+    scan_auto_enabled: bool = True
+    scan_interval_minutes: int = Field(15, ge=5, le=240)
+    scan_top_results: int = Field(5, ge=1, le=20)
+    alert_near_entry_atr: float = Field(0.5, gt=0, le=3)
+    analyst_memory_turns: int = Field(12, ge=2, le=50)
 
     # Webhook mode: set the public https address (the Cloudflare Worker) and a secret.
     # Left empty the bot uses long polling instead.
