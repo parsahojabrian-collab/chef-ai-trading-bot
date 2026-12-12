@@ -7,7 +7,7 @@ import logging
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
-from chef.bot import texts
+from chef.bot import texts, ui
 from chef.bot.state import get_state
 from chef.market import MarketError
 from chef.signal_engine import apply_news, store
@@ -64,7 +64,8 @@ async def signal_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     decision = apply_news(decision, gate)
 
     await update.effective_message.reply_text(
-        texts.signal_text(decision, spec.snapshot, state.settings, tracked)
+        texts.signal_text(decision, spec.snapshot, state.settings, tracked),
+        reply_markup=ui.menu(),
     )
 
 
@@ -75,7 +76,7 @@ async def signals_command(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         return
     async with state.session_factory() as session:
         rows = await store.recent_signals(session, limit=5)
-    await update.effective_message.reply_text(texts.signal_list(rows))
+    await update.effective_message.reply_text(texts.signal_list(rows), reply_markup=ui.menu())
 
 
 def register(application: Application) -> None:

@@ -7,7 +7,7 @@ import logging
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
-from chef.bot import texts
+from chef.bot import texts, ui
 from chef.bot.state import get_state
 from chef.market import MarketError
 from chef.scanner import ScanBusy, ScanTooSoon
@@ -51,7 +51,9 @@ async def scan_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
         await update.effective_message.reply_text(texts.market_unavailable(str(exc)))
         return
 
-    await update.effective_message.reply_text(texts.scan_text(summary, state.settings))
+    await update.effective_message.reply_text(
+        texts.scan_text(summary, state.settings), reply_markup=ui.menu()
+    )
 
 
 async def watchlist_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -66,7 +68,9 @@ async def watchlist_command(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     args = [arg.strip() for arg in context.args if arg.strip()]
     if not args:
         symbols = await state.scanner.watchlist(telegram_id)
-        await update.effective_message.reply_text(texts.watchlist_text(symbols))
+        await update.effective_message.reply_text(
+            texts.watchlist_text(symbols), reply_markup=ui.menu()
+        )
         return
 
     action = args[0].lower()

@@ -69,7 +69,8 @@ async def dev_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> Non
         return
 
     logger.info("/dev %s by %s", action, update.effective_user.id)
-    await update.effective_message.reply_text(f"{header}\n\n{output}")
+    # Raw tool output, so it is sent as plain text: HTML would reject a log with < or &.
+    await update.effective_message.reply_text(f"{header}\n\n{output}", parse_mode=None)
 
 
 def register(application: Application) -> None:

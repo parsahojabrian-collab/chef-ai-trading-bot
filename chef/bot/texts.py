@@ -5,8 +5,10 @@ from __future__ import annotations
 import time
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
+from functools import wraps
 from typing import Any
 
+from chef.bot import ui
 from chef.config import Settings
 from chef.derivatives import book_reading, funding_reading, oi_reading
 from chef.news import (
@@ -126,46 +128,54 @@ def engines(
 def welcome(name: str | None = None) -> str:
     who = f" {name}" if name else ""
     return (
-        f"سلام{who}.\n"
-        "من CHEF AI هستم؛ دستیار تحلیل بازار ارزهای دیجیتال.\n\n"
-        "نسخه فعلی: فاز ۱ تا ۱۰. داده بازار، تحلیل ساختار، مشتقات، سیگنال، ریسک، اخبار، "
-        "بک‌تست، اسکن خودکار و تحلیل‌گر فعال‌اند؛ سفارش‌گذاری واقعی قفل است و هیچ سیگنالی "
-        "بدون تأیید کافی صادر نمی‌شود.\n\n"
-        "/help راهنما\n"
-        "/status وضعیت سیستم\n"
-        "/settings تنظیمات شما"
+        f"سلام{who}. من CHEF AI هستم.\n\n"
+        "بازار:\n"
+        "قیمت، حجم، فاندینگ، Open Interest، دفتر سفارش و نقدینگی از Binance USD-M؛ "
+        "هر عدد با زمان دریافت.\n\n"
+        "تحلیل:\n"
+        "ساختار، ناحیه‌ها، ستاپ، حد ضرر، تارگت و R:R خالص؛ بدون تأیید کافی پاسخ «معامله نکن» است.\n\n"
+        "شروع:\n"
+        "دکمه‌های زیر همین پیام میان‌برها هستند و /help فهرست کامل را می‌دهد.\n\n"
+        "سفارش‌گذاری واقعی در این نسخه قفل است."
     )
 
 
 def help_text(settings: Settings) -> str:
     return (
         "راهنمای CHEF AI\n\n"
-        "دستورهای فعال:\n"
+        "میان‌برها:\n"
+        "دکمه‌های زیر پیام‌های اصلی همان صفحه‌ها را باز می‌کنند؛ نوشتن دستور لازم نیست.\n\n"
+        "بازار و داده:\n"
+        "/market نمای بازار USD-M از Binance\n"
+        "/btc و /eth قیمت و فاندینگ و OI بیت‌کوین و اتریوم\n"
+        "/analyze BTCUSDT داده یک ارز مشخص\n"
+        "/flow BTCUSDT مشتقات، نقدینگی و دفتر سفارش\n\n"
+        "تحلیل و سیگنال:\n"
+        "/signal BTCUSDT ستاپ با حد ضرر، تارگت و R:R خالص\n"
+        "/signals آخرین سیگنال‌های ثبت‌شده\n"
+        "/scan [تعداد] اسکن بازار و رتبه‌بندی شواهد\n"
+        "/watchlist [add|remove SYMBOL] ارزهای تحت نظر و هشدارها\n\n"
+        "ریسک و حجم:\n"
+        "/position BTCUSDT محاسبه حجم از ریسک شما\n"
+        f"/risk 0.5 درصد ریسک هر معامله (سقف {settings.max_risk_per_trade:g}٪ سرمایه)\n"
+        f"/leverage 3 اهرم (سقف {settings.default_max_leverage} برابر)\n"
+        "/balance 1000 ثبت موجودی حساب (اختیاری) و /balance clear برای حذف\n\n"
+        "نتیجه و گزارش:\n"
+        "/backtest BTCUSDT 1h بک‌تست و ارزیابی\n"
+        "/paper و /performance پیپر تریدینگ و نتیجه\n"
+        "/news [SYMBOL] اخبار با منبع و زمان\n"
+        "/report daily|weekly گزارش روزانه یا هفتگی\n\n"
+        "تحلیل‌گر:\n"
+        "/ask پرسش آزاد؛ یا مستقیم بنویس، مثل «الان سیگنال داریم؟» و «بیت‌کوین رو تحلیل کن».\n\n"
+        "سیستم:\n"
         "/start شروع\n"
         "/help همین راهنما\n"
         "/status وضعیت سیستم و موتورها\n"
         "/settings نمایش تنظیمات شما\n"
-        "/market نمای بازار USD-M از Binance\n"
-        "/btc و /eth قیمت و فاندینگ و OI بیت‌کوین و اتریوم\n"
-        "/analyze BTCUSDT داده یک ارز مشخص\n"
-        "/flow BTCUSDT مشتقات، نقدینگی و دفتر سفارش\n"
-        "/signal BTCUSDT ستاپ با حد ضرر، تارگت و R:R خالص\n"
-        "/signals آخرین سیگنال‌های ثبت‌شده\n"
-        "/position BTCUSDT محاسبه حجم از ریسک شما\n"
-        "/scan [تعداد] اسکن بازار و رتبه‌بندی شواهد\n"
-        "/watchlist [add|remove SYMBOL] ارزهای تحت نظر و هشدارها\n"
-        "/news [SYMBOL] اخبار با منبع و زمان\n"
-        "/backtest BTCUSDT 1h بک‌تست و ارزیابی\n"
-        "/paper و /performance پیپر تریدینگ و نتیجه\n"
-        "/ask پرسش آزاد از تحلیل‌گر\n"
-        "/report daily|weekly گزارش روزانه یا هفتگی\n"
-        f"/risk 0.5 درصد ریسک هر معامله (سقف {settings.max_risk_per_trade:g}٪ سرمایه)\n"
-        f"/leverage 3 اهرم (سقف {settings.default_max_leverage} برابر)\n"
-        "/balance 1000 ثبت موجودی حساب (اختیاری) و /balance clear برای حذف\n"
         "/admin پنل مدیریت (فقط ادمین)\n"
         "/dev tests اجرای تست‌های پروژه روی همین نسخه (فقط ادمین)\n\n"
-        "بدون /ask هم می‌توانی مستقیم بنویسی؛ مثلاً «الان سیگنال داریم؟» یا «بیت‌کوین رو تحلیل کن».\n\n"
-        "قاعده ثابت: بدون داده معتبر و تأیید کافی سیگنالی صادر نمی‌شود و پاسخ درست «معامله نکن» است."
+        "قاعده ثابت:\n"
+        "بدون داده معتبر و تأیید کافی سیگنالی صادر نمی‌شود و پاسخ درست «معامله نکن» است."
     )
 
 
@@ -1265,3 +1275,26 @@ def analyst_text(answer: Any, settings: Settings) -> str:
     if answer.evaluation is None:
         return _analyst_missing(answer)
     return _analyst_symbol(answer)
+
+
+
+# One frame for every message: the titles, rules and HTML live in `chef.bot.ui`, so a
+# new screen cannot come out looking different. `engines` is skipped because it returns
+# lines for another screen instead of one message.
+_NO_FRAME = {"engines"}
+
+
+def _framed(build):
+    @wraps(build)
+    def wrapper(*args: Any, **kwargs: Any) -> str:
+        return ui.card(build(*args, **kwargs))
+
+    return wrapper
+
+
+for _name, _value in tuple(vars().items()):
+    if _name.startswith("_") or _name in _NO_FRAME:
+        continue
+    if not callable(_value) or getattr(_value, "__module__", None) != __name__:
+        continue
+    globals()[_name] = _framed(_value)

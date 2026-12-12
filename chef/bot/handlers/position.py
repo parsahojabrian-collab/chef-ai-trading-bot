@@ -7,7 +7,7 @@ import logging
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
-from chef.bot import texts
+from chef.bot import texts, ui
 from chef.bot.state import get_state
 from chef.bot.users import current_user_id
 from chef.db import repo
@@ -73,7 +73,9 @@ async def position_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         now_ms=int(now_ms),
     )
 
-    await update.effective_message.reply_text(texts.position_text(plan, state.settings))
+    await update.effective_message.reply_text(
+        texts.position_text(plan, state.settings), reply_markup=ui.menu()
+    )
 
 
 def register(application: Application) -> None:

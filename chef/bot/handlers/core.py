@@ -5,7 +5,7 @@ from __future__ import annotations
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
-from chef.bot import texts
+from chef.bot import texts, ui
 from chef.bot.state import get_state
 from chef.constants import FLAG_MAINTENANCE
 from chef.db import repo
@@ -14,12 +14,16 @@ from chef.db import repo
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user = update.effective_user
     name = (user.first_name or "").strip() if user else ""
-    await update.effective_message.reply_text(texts.welcome(name or None))
+    await update.effective_message.reply_text(
+        texts.welcome(name or None), reply_markup=ui.menu()
+    )
 
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     state = get_state(context.application)
-    await update.effective_message.reply_text(texts.help_text(state.settings))
+    await update.effective_message.reply_text(
+        texts.help_text(state.settings), reply_markup=ui.menu()
+    )
 
 
 async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -48,7 +52,8 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             backtest=state.backtest.status() if state.backtest is not None else None,
             scanner=state.scanner.status() if state.scanner is not None else None,
             analyst=state.analyst.status() if state.analyst is not None else None,
-        )
+        ),
+        reply_markup=ui.menu(),
     )
 
 

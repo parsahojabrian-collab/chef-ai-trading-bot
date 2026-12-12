@@ -10,9 +10,10 @@ from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine
-from telegram import Update
+from telegram import LinkPreviewOptions, Update
+from telegram.constants import ParseMode
 from telegram.error import InvalidToken, NetworkError, TimedOut
-from telegram.ext import Application, ContextTypes
+from telegram.ext import Application, ContextTypes, Defaults
 
 from chef import __version__
 from chef.analysis import TechnicalEngine
@@ -27,6 +28,7 @@ from chef.bot.handlers import (
     dev,
     flow,
     market,
+    nav,
     news,
     position,
     scanner,
@@ -66,6 +68,10 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
     )
 
     builder = Application.builder().token(settings.bot_token)
+    # Every text leaves `chef.bot.texts` as HTML, and a link preview would cover the card.
+    builder = builder.defaults(
+        Defaults(parse_mode=ParseMode.HTML, link_preview_options=LinkPreviewOptions(is_disabled=True))
+    )
     if settings.telegram_proxy:
         builder = builder.proxy(settings.telegram_proxy).get_updates_proxy(settings.telegram_proxy)
     if settings.webhook_enabled:
@@ -147,6 +153,7 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
     backtest.register(application)
     scanner.register(application)
     analyst.register(application)
+    nav.register(application)
     dev.register(application)
     settings_cmds.register(application)
     admin.register(application)

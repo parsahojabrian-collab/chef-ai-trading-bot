@@ -5,7 +5,7 @@ from __future__ import annotations
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
-from chef.bot import texts
+from chef.bot import texts, ui
 from chef.bot.parsing import parse_number
 from chef.bot.state import AppState, get_state
 from chef.bot.users import current_user_id
@@ -30,7 +30,10 @@ async def _save(state: AppState, user_id: str, telegram_id: int, changes: dict[s
 async def show_settings(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     state = get_state(context.application)
     user_id = await current_user_id(state, update, context)
-    await update.effective_message.reply_text(texts.settings_text(await _values(state, user_id), state.settings))
+    await update.effective_message.reply_text(
+        texts.settings_text(await _values(state, user_id), state.settings),
+        reply_markup=ui.menu(),
+    )
 
 
 async def risk_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

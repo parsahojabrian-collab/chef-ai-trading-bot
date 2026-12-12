@@ -11,7 +11,7 @@ import logging
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
-from chef.bot import texts
+from chef.bot import texts, ui
 from chef.bot.state import get_state
 from chef.bot.users import current_user_id
 
@@ -70,8 +70,11 @@ async def _answer(update: Update, context: ContextTypes.DEFAULT_TYPE, question: 
 
 async def _send(update: Update, text: str) -> None:
     """Telegram refuses a message over 4000 characters, so a long answer is split."""
-    for chunk in _chunks(text):
-        await update.effective_message.reply_text(chunk)
+    parts = _chunks(text)
+    for index, chunk in enumerate(parts):
+        # The shortcuts sit under the last part, once, not under every part.
+        markup = ui.menu() if index == len(parts) - 1 else None
+        await update.effective_message.reply_text(chunk, reply_markup=markup)
 
 
 def _chunks(text: str, limit: int = MAX_MESSAGE) -> list[str]:

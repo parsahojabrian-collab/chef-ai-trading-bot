@@ -7,7 +7,7 @@ import logging
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
-from chef.bot import texts
+from chef.bot import texts, ui
 from chef.bot.state import get_state
 from chef.market import MarketError
 
@@ -29,7 +29,9 @@ async def market_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         return
 
     fetched_at = rows[0].fetched_at_ms if rows else 0
-    await update.effective_message.reply_text(texts.market_overview(rows, fetched_at_ms=fetched_at))
+    await update.effective_message.reply_text(
+        texts.market_overview(rows, fetched_at_ms=fetched_at), reply_markup=ui.menu()
+    )
 
 
 async def _asset(update: Update, context: ContextTypes.DEFAULT_TYPE, symbol: str) -> None:
@@ -48,7 +50,9 @@ async def _asset(update: Update, context: ContextTypes.DEFAULT_TYPE, symbol: str
     if not await state.market.fresh(snapshot):
         await update.effective_message.reply_text(texts.market_unavailable("داده دریافتی تازه نیست"))
         return
-    await update.effective_message.reply_text(texts.market_asset(snapshot, candles))
+    await update.effective_message.reply_text(
+        texts.market_asset(snapshot, candles), reply_markup=ui.menu()
+    )
 
 
 async def btc_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:

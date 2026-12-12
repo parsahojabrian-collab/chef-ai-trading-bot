@@ -7,7 +7,7 @@ import logging
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 
-from chef.bot import texts
+from chef.bot import texts, ui
 from chef.bot.state import get_state
 from chef.news import feeds
 
@@ -41,7 +41,8 @@ async def news_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     items = await state.news.latest(now_ms=now_ms, symbol=symbol, limit=8)
     etf_note, unlock_note = state.news.unavailable_notes()
     await update.effective_message.reply_text(
-        texts.news_text(items, symbol=symbol, etf_note=etf_note, unlock_note=unlock_note)
+        texts.news_text(items, symbol=symbol, etf_note=etf_note, unlock_note=unlock_note),
+        reply_markup=ui.menu(),
     )
 
 
