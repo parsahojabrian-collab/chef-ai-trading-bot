@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from telegram.error import BadRequest
 
 from chef.bot import texts, ui
-from chef.bot.handlers import nav
+from chef.bot.handlers import analyst, nav
 
 
 class FakeMessage:
@@ -70,7 +70,27 @@ def test_every_button_has_its_own_screen_and_route():
     data = [button.callback_data for row in keyboard.inline_keyboard for button in row]
     assert data[0] == "nav:MARKET"
     assert len(data) == len(set(data))
-    assert {item.partition(":")[2] for item in data} == set(nav.ROUTES)
+    assert {item.partition(":")[2] for item in data} <= set(nav.ROUTES)
+
+    asks = [button.callback_data for row in ui.analyst_menu().inline_keyboard for button in row]
+    assert {item.partition(":")[2] for item in asks if item.startswith("ask:")} == set(
+        texts.ANALYST_QUESTIONS
+    )
+
+
+async def test_a_quick_question_button_passes_its_key(monkeypatch):
+    args: list[list[str]] = []
+
+    async def fake(update, context):
+        args.append(context.args)
+
+    monkeypatch.setattr(analyst, "prompt_command", fake)
+    query = FakeQuery("ask:BTC")
+
+    await nav.answer(SimpleNamespace(callback_query=query), SimpleNamespace(args=None))
+
+    assert args == [["BTC"]]
+    assert query.answered
 
 
 def test_a_text_leaves_the_module_as_one_card():

@@ -20,6 +20,23 @@ logger = logging.getLogger(__name__)
 MAX_MESSAGE = 4000
 
 
+async def home_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """The analyst screen: what it can be asked, and one tap to ask it."""
+    await update.effective_message.reply_text(
+        texts.analyst_home(), reply_markup=ui.analyst_menu()
+    )
+
+
+async def prompt_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """A quick question behind a button; the key names one in `texts.ANALYST_QUESTIONS`."""
+    key = (context.args[0] if context.args else "").strip().upper()
+    question = texts.ANALYST_QUESTIONS.get(key)
+    if question is None:
+        await update.effective_message.reply_text(texts.analyst_usage())
+        return
+    await _answer(update, context, question)
+
+
 async def ask_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     question = " ".join(arg for arg in context.args).strip()
     if not question:
@@ -73,7 +90,7 @@ async def _send(update: Update, text: str) -> None:
     parts = _chunks(text)
     for index, chunk in enumerate(parts):
         # The shortcuts sit under the last part, once, not under every part.
-        markup = ui.menu() if index == len(parts) - 1 else None
+        markup = ui.analyst_menu() if index == len(parts) - 1 else None
         await update.effective_message.reply_text(chunk, reply_markup=markup)
 
 
@@ -95,6 +112,7 @@ def _chunks(text: str, limit: int = MAX_MESSAGE) -> list[str]:
 
 
 def register(application: Application) -> None:
+    application.add_handler(CommandHandler("analyst", home_command))
     application.add_handler(CommandHandler("ask", ask_command))
     application.add_handler(CommandHandler("report", report_command))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))

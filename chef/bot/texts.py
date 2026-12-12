@@ -1013,6 +1013,28 @@ def analyst_help() -> str:
     )
 
 
+# One key per button of the analyst screen; the buttons themselves are built in `ui`.
+ANALYST_QUESTIONS: dict[str, str] = {
+    "SIGNAL": "الان سیگنال داریم؟",
+    "BTC": "بیت کوین رو تحلیل کن",
+    "REPORT": "گزارش هفتگی بده",
+    "PERF": "عملکردت چطور بوده؟",
+}
+
+
+def analyst_home() -> str:
+    return (
+        "تحلیل‌گر CHEF AI\n\n"
+        "با یک لمس بپرس:\n"
+        "دکمه‌های زیر همین پیام پرسش‌های آماده‌اند و هر پاسخ از ابزارهای واقعی می‌آید.\n\n"
+        "یا خودت بنویس:\n"
+        "هر پیام آزاد به تحلیل‌گر می‌رود؛ مثلاً «ریسک بیت‌کوین چقدر باشه؟» یا «خبر چی؟».\n\n"
+        "دستورها:\n"
+        "/ask پرسش | /report daily|weekly | /scan | /watchlist | /signal\n\n"
+        "من فقط از داده واقعی موتورها جواب می‌دهم؛ اگر داده‌ای نبود همان را می‌گویم و نتیجه نمی‌سازم."
+    )
+
+
 def report_text(
     report: Mapping[str, Any],
     *,

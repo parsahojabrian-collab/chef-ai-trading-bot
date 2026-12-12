@@ -19,8 +19,15 @@ MAX_HEADING = 60
 # The same screens the commands open, in the order an operator reads them.
 MENU: tuple[tuple[tuple[str, str], ...], ...] = (
     (("MARKET", "بازار"), ("SCAN", "اسکن"), ("SIGNALS", "سیگنال‌ها")),
-    (("POSITION", "حجم"), ("NEWS", "اخبار"), ("STATUS", "وضعیت")),
-    (("WATCH", "واچ‌لیست"), ("SETTINGS", "تنظیمات"), ("HELP", "راهنما")),
+    (("POSITION", "حجم"), ("NEWS", "اخبار"), ("ANALYST", "تحلیل‌گر")),
+    (("STATUS", "وضعیت"), ("WATCH", "واچ‌لیست"), ("SETTINGS", "تنظیمات")),
+    (("HELP", "راهنما"),),
+)
+
+# The questions the analyst screen asks with one tap; the keys live in `texts`.
+ASKS: tuple[tuple[tuple[str, str], ...], ...] = (
+    (("SIGNAL", "سیگنال داریم؟"), ("BTC", "تحلیل بیت‌کوین")),
+    (("REPORT", "گزارش هفتگی"), ("PERF", "عملکرد من")),
 )
 
 
@@ -72,6 +79,16 @@ def menu() -> InlineKeyboardMarkup:
             for row in MENU
         ]
     )
+
+
+def analyst_menu() -> InlineKeyboardMarkup:
+    """One tap per question, and a way back to the main menu."""
+    rows = [
+        [InlineKeyboardButton(label, callback_data=f"ask:{key}") for key, label in row]
+        for row in ASKS
+    ]
+    rows.append([InlineKeyboardButton("منوی اصلی", callback_data="nav:HOME")])
+    return InlineKeyboardMarkup(rows)
 
 
 
