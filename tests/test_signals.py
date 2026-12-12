@@ -385,3 +385,40 @@ def test_rejection_lists_every_blocker(settings):
 def test_a_negative_net_ratio_is_not_printed():
     assert "بی‌معنی" in texts._rr(-0.04)
     assert "بی‌معنی" not in texts._rr(2.4)
+
+
+
+def test_a_flat_level_is_skipped_in_favour_of_a_real_zone():
+    mixed = (
+        Zone("support", 90.0, 92.0, 4, 0),
+        Zone("resistance", 101.0, 101.0, 5, 0),  # a level, no width
+        Zone("resistance", 104.0, 106.0, 6, 0),  # a real supply zone
+    )
+    decision = evaluate(
+        symbol="BTCUSDT",
+        picture=picture(bias="down", zones=mixed),
+        flow=flow(ratio=0.75),
+        candles_by_interval=trigger_candles("short"),
+        price=100.0,
+        at_ms=1_000,
+    )
+    assert decision.candidate is not None
+    assert decision.candidate.entry_low == pytest.approx(104.0)
+    assert decision.candidate.zone_kind == "resistance"
+
+
+def test_only_flat_levels_mention_the_missing_zone():
+    flat = (
+        Zone("support", 98.0, 98.0, 5, 0),
+        Zone("resistance", 102.0, 102.0, 8, 0),
+    )
+    decision = evaluate(
+        symbol="BTCUSDT",
+        picture=picture(zones=flat),
+        flow=flow(),
+        candles_by_interval=trigger_candles(),
+        price=100.0,
+        at_ms=1_000,
+    )
+    assert decision.status == NO_TRADE
+    assert any("Order Block" in reason or "FVG" in reason for reason in decision.reasons)

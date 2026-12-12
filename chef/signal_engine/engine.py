@@ -85,12 +85,17 @@ def evaluate(
     direction = "long" if picture.bias == "up" else "short"
     zone_kinds = LONG_ZONES if direction == "long" else SHORT_ZONES
     zones = [zone for zone in picture.zones if zone.kind in zone_kinds]
-    if not zones:
-        return SignalDecision(
-            symbol, NO_TRADE, direction, None, ("ناحیه معاملاتی هم‌جهت وجود ندارد",), at_ms, risk_pct
+    # A cluster level has no width, so it cannot hold an entry; a real zone must.
+    usable = [zone for zone in zones if float(zone.high) - float(zone.low) >= atr * 0.05]
+    if not usable:
+        reason = (
+            "ناحیه معاملاتی با پهنا (Order Block یا FVG) وجود ندارد"
+            if zones
+            else "ناحیه معاملاتی هم‌جهت وجود ندارد"
         )
+        return SignalDecision(symbol, NO_TRADE, direction, None, (reason,), at_ms, risk_pct)
 
-    zone = min(zones, key=lambda item: abs(price - _proximal(item, direction)))
+    zone = min(usable, key=lambda item: abs(price - _proximal(item, direction)))
     distance = abs(price - _proximal(zone, direction))
     if distance > atr * MAX_ZONE_DISTANCE_ATR:
         return SignalDecision(
