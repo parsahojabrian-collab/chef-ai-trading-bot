@@ -25,14 +25,14 @@
 | 6 | Market Structure Engine | ۳ | ساخته شد: سوئینگ، HH/HL، BOS/CHoCH، S/R، OB، FVG، Sweep، Fakeout، چارچوب چند تایم‌فریم |
 | 7 | Derivatives Engine | ۴ | ساخته شد: OI، فاندینگ، Taker، CVD محاسبه‌شده، دفتر سفارش در `chef/derivatives/` |
 | 8 | Liquidity Engine | ۴ | ساخته شد: عمق باند ۰.۵٪، عدم تعادل، اسپرد، دفتر نازک؛ لیکوییدیشن فقط WebSocket |
-| 9 | News Engine | ۷ | نیست |
+| 9 | News Engine | ۷ | ساخته شد: Fed/BLS/Binance/CoinDesk/Cointelegraph/GDELT، دسته‌بندی و گیت معامله |
 | 10 | Signal Engine | ۵ | ساخته شد: ستاپ دو طرفه، تأییدها، R:R خالص، وضعیت‌ها و پیگیری |
 | 11 | Risk Engine | ۶ | ساخته شد: حجم بر اساس ریسک، مارجین، سقف‌ها، ضد مارتینگل در `chef/risk/` |
 
-| 12 | Backtesting Engine | ۸ | نیست |
-| 13 | Signal Tracking Engine | ۵/۸ | نیست (جداول از فاز ۵) |
+| 12 | Backtesting Engine | ۸ | ساخته شد: بک‌تست بدون Lookahead، تفکیک ۷۰/۳۰ و شاخص‌ها در `chef/backtest/` |
+| 13 | Signal Tracking Engine | ۵/۸ | ساخته شد: `signal_updates` و بستن پیپر با کندل |
 | 14 | AI Reasoning Engine | ۱۰ | نیست |
-| 15 | Monitoring Engine | ۱ (پایه) | health endpoint، audit_events، /status صادق |
+| 15 | Monitoring Engine | ۱ (پایه) | health endpoint، audit_events، /status صادق و `/dev tests` |
 
 ## تصمیم‌های فنی فاز ۱ و دلیلشان
 
