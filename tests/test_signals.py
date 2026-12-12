@@ -53,13 +53,20 @@ def flow(ratio: float = 1.25) -> DerivativesSnapshot:
     )
 
 
-def candle(price: float, *, interval: str = "5m", open_price: float | None = None, low: float | None = None) -> Candle:
+def candle(
+    price: float,
+    *,
+    interval: str = "5m",
+    open_price: float | None = None,
+    low: float | None = None,
+    close_time_ms: int = 1,
+) -> Candle:
     opened = open_price if open_price is not None else price - 0.5
     return Candle(
         "BTCUSDT",
         interval,
         0,
-        1,
+        close_time_ms,
         opened,
         price + 0.5,
         low if low is not None else opened - 0.5,
@@ -270,7 +277,7 @@ async def test_a_stop_closes_the_signal_as_invalidated(engine):
     async with create_session_factory(engine)() as session:
         rows = await store.open_signals(session, symbol="BTCUSDT")
         changes = await store.track(
-            session, rows, [candle(90.0, low=90.0)], now_ms=1_000
+            session, rows, [candle(90.0, low=90.0, close_time_ms=2_000)], now_ms=1_000
         )
         await session.commit()
         latest = (await session.execute(text("SELECT status FROM signals"))).scalar_one()
