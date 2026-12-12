@@ -1,0 +1,296 @@
+"""Deterministic setup evaluation. A signal only turns ACTIVE when every check passes."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+
+from chef.analysis import Picture
+from chef.derivatives import DerivativesSnapshot
+from chef.market.models import Candle
+
+# Costs are subtracted before the risk/reward is judged, so a setup cannot look better than it is.
+TAKER_FEE_RATE = 0.0005
+SLIPPAGE_RATE = 0.0003
+STOP_BUFFER_ATR = 0.15
+MAX_ZONE_DISTANCE_ATR = 2.0
+NEAR_ENTRY_ATR = 0.5
+MIN_NET_RR = 2.0
+
+LONG_ZONES = ("support", "ob-bull", "fvg-bull")
+SHORT_ZONES = ("resistance", "ob-bear", "fvg-bear")
+
+WAIT = "WAIT"
+ACTIVE = "ACTIVE"
+NO_TRADE = "NO TRADE"
+INVALIDATED = "INVALIDATED"
+EXPIRED = "EXPIRED"
+
+
+@dataclass(frozen=True, slots=True)
+class Candidate:
+    direction: str
+    entry_low: float
+    entry_high: float
+    entry_ref: float
+    stop_loss: float
+    tp1: float
+    tp2: float
+    gross_rr: float
+    net_rr: float
+    zone_kind: str
+    trigger: str | None
+    confirmations: Mapping[str, str]
+    blockers: tuple[str, ...]
+    invalidation: tuple[str, ...]
+    opposing: str
+
+
+@dataclass(frozen=True, slots=True)
+class SignalDecision:
+    symbol: str
+    status: str
+    direction: str | None
+    candidate: Candidate | None
+    reasons: tuple[str, ...]
+    at_ms: int
+    risk_pct: float
+
+
+def evaluate(
+    *,
+    symbol: str,
+    picture: Picture,
+    flow: DerivativesSnapshot | None,
+    candles_by_interval: Mapping[str, Sequence[Candle]],
+    price: float,
+    at_ms: int,
+    risk_pct: float = 0.5,
+    min_net_rr: float = MIN_NET_RR,
+) -> SignalDecision:
+    atr = _atr(picture)
+    if atr is None or atr <= 0:
+        return SignalDecision(symbol, NO_TRADE, None, None, ("ATR در دسترس نیست؛ حد ضرر تعریف‌شدنی نیست",), at_ms, risk_pct)
+    if picture.bias not in {"up", "down"}:
+        return SignalDecision(
+            symbol,
+            NO_TRADE,
+            None,
+            None,
+            ("جهت تایم‌فریم بالاتر رنج یا نامشخص است",),
+            at_ms,
+            risk_pct,
+        )
+
+    direction = "long" if picture.bias == "up" else "short"
+    zone_kinds = LONG_ZONES if direction == "long" else SHORT_ZONES
+    zones = [zone for zone in picture.zones if zone.kind in zone_kinds]
+    if not zones:
+        return SignalDecision(
+            symbol, NO_TRADE, direction, None, ("ناحیه معاملاتی هم‌جهت وجود ندارد",), at_ms, risk_pct
+        )
+
+    zone = min(zones, key=lambda item: abs(price - _proximal(item, direction)))
+    distance = abs(price - _proximal(zone, direction))
+    if distance > atr * MAX_ZONE_DISTANCE_ATR:
+        return SignalDecision(
+            symbol,
+            WAIT,
+            direction,
+            None,
+            ("قیمت دور از ناحیه معاملاتی است",),
+            at_ms,
+            risk_pct,
+        )
+
+    candidate, blockers = _candidate(
+        direction, zone, picture, flow, candles_by_interval, price, atr, min_net_rr
+    )
+    if candidate is None:
+        return SignalDecision(symbol, NO_TRADE, direction, None, tuple(blockers), at_ms, risk_pct)
+    if candidate.net_rr < min_net_rr:
+        return SignalDecision(
+            symbol,
+            NO_TRADE,
+            direction,
+            candidate,
+            (f"R:R خالص {candidate.net_rr:.2f} کمتر از {min_net_rr:g} است",),
+            at_ms,
+            risk_pct,
+        )
+    if candidate.blockers:
+        return SignalDecision(symbol, WAIT, direction, candidate, candidate.blockers, at_ms, risk_pct)
+    return SignalDecision(symbol, ACTIVE, direction, candidate, (), at_ms, risk_pct)
+
+
+def _atr(picture: Picture) -> float | None:
+    for interval in ("1h", "15m", "4h"):
+        view = picture.views.get(interval)
+        if view is not None and view.atr is not None:
+            return view.atr
+    return None
+
+
+def _proximal(zone: object, direction: str) -> float:
+    low = float(getattr(zone, "low"))
+    high = float(getattr(zone, "high"))
+    return high if direction == "long" else low
+
+
+def _candidate(
+    direction: str,
+    zone: object,
+    picture: Picture,
+    flow: DerivativesSnapshot | None,
+    candles_by_interval: Mapping[str, Sequence[Candle]],
+    price: float,
+    atr: float,
+    min_net_rr: float,
+) -> tuple[Candidate | None, list[str]]:
+    entry_low = float(getattr(zone, "low"))
+    entry_high = float(getattr(zone, "high"))
+    entry_ref = entry_high if direction == "long" else entry_low
+    if direction == "long":
+        stop_loss = entry_low - atr * STOP_BUFFER_ATR
+        risk = entry_ref - stop_loss
+    else:
+        stop_loss = entry_high + atr * STOP_BUFFER_ATR
+        risk = stop_loss - entry_ref
+    if risk <= 0:
+        return None, ["حد ضرر منطقی تعریف نشد"]
+
+    tp1, tp2 = _targets(direction, picture, entry_ref, risk)
+    reward = abs(tp1 - entry_ref)
+    costs = entry_ref * (TAKER_FEE_RATE * 2 + SLIPPAGE_RATE)
+    gross_rr = reward / risk
+    net_rr = (reward - costs) / (risk + costs)
+
+    confirmations = _confirmations(direction, picture, flow)
+    trigger = _trigger(direction, candles_by_interval)
+    blockers: list[str] = []
+    if "ساختار" not in confirmations:
+        blockers.append("تأیید ساختار ۱ ساعت هم‌جهت نیست")
+    if len(confirmations) < 2:
+        blockers.append("کمتر از دو خانواده تأیید مستقل وجود دارد")
+    if "مشتقات" not in confirmations:
+        blockers.append("تأیید مشتقات هم‌جهت نیست")
+    if trigger is None:
+        blockers.append("تأیید ورود روی ۵ دقیقه شکل نگرفته")
+    if abs(price - entry_ref) > atr * NEAR_ENTRY_ATR:
+        blockers.append("قیمت داخل ناحیه ورود نیست")
+
+    candidate = Candidate(
+        direction=direction,
+        entry_low=entry_low,
+        entry_high=entry_high,
+        entry_ref=entry_ref,
+        stop_loss=stop_loss,
+        tp1=tp1,
+        tp2=tp2,
+        gross_rr=gross_rr,
+        net_rr=net_rr,
+        zone_kind=str(getattr(zone, "kind")),
+        trigger=trigger,
+        confirmations=confirmations,
+        blockers=tuple(blockers),
+        invalidation=picture.invalidation,
+        opposing=picture.opposing,
+    )
+    return candidate, blockers
+
+
+def _targets(direction: str, picture: Picture, entry_ref: float, risk: float) -> tuple[float, float]:
+    opposite = SHORT_ZONES if direction == "long" else LONG_ZONES
+    levels: list[float] = []
+    for zone in picture.zones:
+        if zone.kind not in opposite:
+            continue
+        level = float(zone.low) if direction == "long" else float(zone.high)
+        if direction == "long" and level > entry_ref + risk * 0.25:
+            levels.append(level)
+        if direction == "short" and level < entry_ref - risk * 0.25:
+            levels.append(level)
+    levels.sort(reverse=direction == "short")
+    tp1 = levels[0] if levels else (entry_ref + 2 * risk if direction == "long" else entry_ref - 2 * risk)
+    fallback = tp1 + risk if direction == "long" else tp1 - risk
+    tp2 = levels[1] if len(levels) > 1 else fallback
+    if direction == "long":
+        return tp1, max(tp1, tp2)
+    return tp1, min(tp1, tp2)
+
+
+def _confirmations(
+    direction: str, picture: Picture, flow: DerivativesSnapshot | None
+) -> dict[str, str]:
+    found: dict[str, str] = {}
+    if picture.bias != ("up" if direction == "long" else "down"):
+        return found
+    for family in ("ساختار", "مومنتوم", "حجم و VWAP"):
+        evidence = picture.confirmations.get(family)
+        if evidence:
+            found[family] = evidence
+    if flow is not None and flow.taker_buy_sell_ratio is not None:
+        ratio = flow.taker_buy_sell_ratio
+        agrees = ratio > 1.0 if direction == "long" else ratio < 1.0
+        if agrees:
+            found["مشتقات"] = f"Taker Buy/Sell {ratio:.3f}"
+    return found
+
+
+def _trigger(direction: str, candles_by_interval: Mapping[str, Sequence[Candle]]) -> str | None:
+    """Entry confirmation on 5m: two closed candles in the trade direction."""
+    five = list(candles_by_interval.get("5m") or [])
+    if len(five) < 3:
+        return None
+    last, previous = five[-1], five[-2]
+    if direction == "long" and last.close > previous.close and last.close > last.open:
+        return "دو کندل بسته ۵ دقیقه در جهت"
+    if direction == "short" and last.close < previous.close and last.close < last.open:
+        return "دو کندل بسته ۵ دقیقه در جهت"
+    return None
+
+
+
+class SignalEngine:
+    """Keeps the last evaluation, so /status reports this engine only while it really runs."""
+
+    def __init__(self) -> None:
+        self._last_at_ms: int | None = None
+        self._last_error: str | None = None
+
+    def evaluate(
+        self,
+        *,
+        symbol: str,
+        picture: Picture,
+        flow: DerivativesSnapshot | None,
+        candles_by_interval: Mapping[str, Sequence[Candle]],
+        price: float,
+        at_ms: int,
+        risk_pct: float = 0.5,
+        min_net_rr: float = MIN_NET_RR,
+    ) -> SignalDecision:
+        try:
+            decision = evaluate(
+                symbol=symbol,
+                picture=picture,
+                flow=flow,
+                candles_by_interval=candles_by_interval,
+                price=price,
+                at_ms=at_ms,
+                risk_pct=risk_pct,
+                min_net_rr=min_net_rr,
+            )
+        except Exception as exc:
+            self._last_error = f"{type(exc).__name__}: {exc}"
+            raise
+        self._last_at_ms = at_ms
+        self._last_error = None
+        return decision
+
+    def status(self) -> dict[str, object]:
+        return {
+            "ok": self._last_error is None and self._last_at_ms is not None,
+            "last_at_ms": self._last_at_ms,
+            "last_error": self._last_error,
+        }

@@ -16,6 +16,7 @@ from chef.market import MarketDataService
 from chef.security import RateLimiter
 from chef.services.http_server import HttpServer
 from chef.services.runtime import Runtime
+from chef.signal_engine import SignalEngine
 
 
 @dataclass
@@ -30,6 +31,7 @@ class AppState:
     market: MarketDataService | None = field(default=None)
     analysis: TechnicalEngine | None = field(default_factory=TechnicalEngine)
     derivatives: DerivativesService | None = field(default=None)
+    signals: SignalEngine | None = field(default_factory=SignalEngine)
 
 
 def default_setting_values(settings: Settings) -> dict[str, Any]:

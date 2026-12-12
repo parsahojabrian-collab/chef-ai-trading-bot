@@ -42,6 +42,7 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             market=state.market.status() if state.market is not None else None,
             analysis=state.analysis.status() if state.analysis is not None else None,
             derivatives=state.derivatives.status() if state.derivatives is not None else None,
+            signals=state.signals.status() if state.signals is not None else None,
         )
     )
 

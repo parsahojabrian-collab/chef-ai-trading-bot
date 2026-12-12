@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     market_top_symbols: int = Field(8, ge=3, le=20)
     derivatives_depth_limit: int = Field(100, ge=20, le=1000)
     derivatives_thin_book_usdt: float = Field(250_000, gt=0)
+    signal_min_net_rr: float = Field(2.0, ge=1, le=10)
+    signal_validity_hours: float = Field(12.0, gt=0, le=72)
 
     # Webhook mode: set the public https address (the Cloudflare Worker) and a secret.
     # Left empty the bot uses long polling instead.

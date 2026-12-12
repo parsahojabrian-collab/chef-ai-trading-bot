@@ -9,6 +9,7 @@ from typing import Any
 from chef.config import Settings
 from chef.derivatives import book_reading, funding_reading, oi_reading
 from chef.services.runtime import format_uptime
+from chef.signal_engine import ACTIVE, NO_TRADE, WAIT
 
 RISK_LOCK_NOTE = (
     "CHEF موجودی یا ریسک شما را حدس نمی‌زند؛ هر عددی که ثبت کنید فقط برای محاسبه حجم معامله استفاده می‌شود."
@@ -21,7 +22,6 @@ GENERIC_ERROR = "خطایی در پردازش درخواست رخ داد. جزئ
 UNKNOWN_COMMAND = "این دستور را نمی‌شناسم. فهرست دستورها: /help"
 
 ENGINE_LINES = (
-    "موتور سیگنال: فاز ۵ — ساخته نشده",
     "موتور ریسک و حجم: فاز ۶ — ساخته نشده",
     "اخبار و رویدادها: فاز ۷ — ساخته نشده",
     "بک‌تست و پیپر تریدینگ: فاز ۸ — ساخته نشده",
@@ -55,6 +55,7 @@ def engines(
     market_status: Mapping[str, Any] | None,
     analysis_status: Mapping[str, Any] | None = None,
     derivatives_status: Mapping[str, Any] | None = None,
+    signal_status: Mapping[str, Any] | None = None,
 ) -> list[str]:
     """One line per engine. «فعال» only when the engine really answered."""
     return [
@@ -72,6 +73,13 @@ def engines(
             derivatives_status,
             stamp_key="last_ok_ms",
             stamp_label="آخرین داده",
+        ),
+        _engine_line(
+            "موتور سیگنال",
+            "فاز ۵",
+            signal_status,
+            stamp_key="last_at_ms",
+            stamp_label="آخرین ارزیابی",
         ),
         *ENGINE_LINES,
     ]
@@ -122,6 +130,7 @@ def status_text(
     market: Mapping[str, Any] | None = None,
     analysis: Mapping[str, Any] | None = None,
     derivatives: Mapping[str, Any] | None = None,
+    signals: Mapping[str, Any] | None = None,
 ) -> str:
     lines = [
         "وضعیت CHEF AI",
@@ -135,7 +144,7 @@ def status_text(
         "",
         "موتورها:",
     ]
-    lines.extend(f"- {line}" for line in engines(market, analysis, derivatives))
+    lines.extend(f"- {line}" for line in engines(market, analysis, derivatives, signals))
     if runtime.last_error:
         lines.extend(("", f"آخرین خطای ثبت‌شده: {runtime.last_error}"))
     lines.extend(("", "وضعیت هر موتور فقط وقتی «فعال» می‌شود که واقعاً کار کند."))
@@ -488,3 +497,87 @@ def flow_text(flow: Any, market: Any, liquidation_note: str) -> str:
 
 def _ratio(value: float | None) -> str:
     return "—" if value is None else f"{value:.3f}"
+
+
+
+def signal_text(
+    decision: Any, market: Any, settings: Settings, tracked: Sequence[Any] = ()
+) -> str:
+    """The standard signal layout; every number comes from the evaluated candidate."""
+    direction = decision.direction.upper() if decision.direction else "—"
+    lines = [
+        "CHEF AI | SIGNAL",
+        f"Symbol: {decision.symbol}",
+        f"Direction: {direction}",
+        f"Status: {decision.status}",
+        "Timeframe: 15m setup / 5m entry",
+    ]
+    candidate = decision.candidate
+    if candidate is not None:
+        lines.extend(
+            (
+                f"Entry Zone: {_price(candidate.entry_low)} تا {_price(candidate.entry_high)}",
+                f"Entry Confirmation: {candidate.trigger or 'شکل نگرفته'}",
+                f"Stop Loss: {_price(candidate.stop_loss)}",
+                f"TP1: {_price(candidate.tp1)}",
+                f"TP2: {_price(candidate.tp2)}",
+                (
+                    f"Risk / Reward: خالص {candidate.net_rr:.2f} : ۱ "
+                    f"(ناخالص {candidate.gross_rr:.2f}، پس از کارمزد و اسلیپیج)"
+                ),
+                f"Market Structure: {candidate.confirmations.get('ساختار', 'بدون تأیید هم‌جهت')}",
+                f"Liquidity Analysis: ناحیه معاملاتی {candidate.zone_kind}",
+                f"Volume Analysis: {candidate.confirmations.get('حجم و VWAP', 'بدون تأیید')}",
+                f"Derivatives Analysis: {candidate.confirmations.get('مشتقات', 'بدون تأیید')}",
+                f"Opposing Scenario: {candidate.opposing or 'بدون تعریف'}",
+                (
+                    "Invalidation Conditions: "
+                    + (" | ".join(candidate.invalidation) or "بدون سطح ابطال مشخص")
+                ),
+            )
+        )
+    else:
+        lines.append("Entry Zone: ندارد")
+
+    if decision.reasons:
+        lines.append("دلایل وضعیت:")
+        lines.extend(f"- {reason}" for reason in decision.reasons)
+
+    if decision.status == ACTIVE:
+        lines.append("تصمیم: ستاپ کامل است؛ ورود فقط با حد ضرر همین پیام و حجم فاز ۶.")
+    elif decision.status == WAIT:
+        lines.append("تصمیم: معامله نکن؛ تا تکمیل تأییدها صبر کن.")
+    else:
+        lines.append("تصمیم: معامله نکن (NO TRADE).")
+
+    if tracked:
+        lines.extend(("", "پیگیری سیگنال‌های قبلی:"))
+        lines.extend(f"- {item.get('id')}: {item.get('status')}" for item in tracked)
+
+    lines.extend(
+        (
+            f"Risk Recommendation: {decision.risk_pct:g}٪ از سرمایه "
+            f"(سقف {settings.max_risk_per_trade:g}٪) — پیشنهاد، نه دستور",
+            f"Data Timestamp: {_format_ms(market.fetched_at_ms)}",
+            "Confidence: اعلام نمی‌شود (مدل کالیبره و پشتوانه آماری نداریم)",
+            "",
+            "این ستاپ است، نه وعده سود؛ هیچ سود قطعی یا نرخ برد تضمینی وجود ندارد. "
+            "حجم معامله بر اساس ریسک در فاز ۶ محاسبه می‌شود.",
+        )
+    )
+    return "\n".join(lines)
+
+
+def signal_list(rows: Sequence[Any]) -> str:
+    if not rows:
+        return "سیگنالی ثبت نشده است."
+    lines = ["سیگنال‌های اخیر:"]
+    for row in rows:
+        lines.append(
+            f"- {_format_ms(int(row['created_at_ms']))} | {row['symbol']} | "
+            f"{str(row['direction']).upper()} | {row['status']} | "
+            f"ورود {_price(row['entry_ref'])} | حد ضرر {_price(row['stop_loss'])} | "
+            f"R:R خالص {float(row['net_rr']):.2f}"
+        )
+    lines.extend(("", "وضعیت هر سیگنال فقط از کندل‌های بسته بعد از صدور تغییر می‌کند."))
+    return "\n".join(lines)

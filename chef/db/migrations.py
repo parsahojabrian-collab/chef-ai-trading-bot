@@ -172,6 +172,49 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX IF NOT EXISTS idx_open_interest_points ON open_interest_points (symbol, period, time_ms)",
         ),
     ),
+    (
+        4,
+        (
+            """
+            CREATE TABLE IF NOT EXISTS signals (
+                id TEXT PRIMARY KEY,
+                symbol TEXT NOT NULL,
+                direction TEXT NOT NULL,
+                status TEXT NOT NULL,
+                timeframe TEXT NOT NULL,
+                entry_low DOUBLE PRECISION NOT NULL,
+                entry_high DOUBLE PRECISION NOT NULL,
+                entry_ref DOUBLE PRECISION NOT NULL,
+                stop_loss DOUBLE PRECISION NOT NULL,
+                tp1 DOUBLE PRECISION NOT NULL,
+                tp2 DOUBLE PRECISION NOT NULL,
+                gross_rr DOUBLE PRECISION NOT NULL,
+                net_rr DOUBLE PRECISION NOT NULL,
+                risk_pct DOUBLE PRECISION NOT NULL,
+                structure_note TEXT,
+                liquidity_note TEXT,
+                derivatives_note TEXT,
+                opposing_note TEXT,
+                invalidation_note TEXT,
+                created_at_ms BIGINT NOT NULL,
+                updated_at_ms BIGINT NOT NULL,
+                expires_at_ms BIGINT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_signals_symbol ON signals (symbol, created_at_ms)",
+            """
+            CREATE TABLE IF NOT EXISTS signal_updates (
+                id TEXT PRIMARY KEY,
+                signal_id TEXT NOT NULL,
+                status TEXT NOT NULL,
+                reason TEXT,
+                price DOUBLE PRECISION,
+                at_ms BIGINT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_signal_updates_signal ON signal_updates (signal_id, at_ms)",
+        ),
+    ),
 )
 
 
