@@ -56,6 +56,8 @@ def card(text: str, *, title: str | None = None) -> str:
         head, _, rest = content.partition("\n")
     else:
         head, rest = title, content
+    # «سیگنال‌های اخیر:» reads as a heading, so the colon stays in the body's style only.
+    head = head[:-1] if head.endswith(":") else head
     if not rest.strip():
         return f"<b>{esc(head)}</b>"
     return f"<b>{esc(head)}</b>\n{RULE}\n{body(rest)}"
