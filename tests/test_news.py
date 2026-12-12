@@ -74,6 +74,20 @@ def test_headlines_are_classified():
     assert classify("A week in review") == "project"
 
 
+def test_a_routine_bank_notice_is_not_a_macro_event():
+    assert (
+        classify("Federal Reserve Board issues enforcement actions with former employee")
+        == "regulation"
+    )
+    assert classify("Ledger finds apps affected by private key vulnerability") == "hack"
+    assert classify("US lawmaker moves to block CFTC framework") == "regulation"
+
+
+def test_a_filtered_empty_list_points_at_the_unfiltered_one():
+    text = texts.news_text([], symbol="BTCUSDT", etf_note="ناموجود", unlock_note="ناموجود")
+    assert "بدون فیلتر" in text
+
+
 def test_only_known_tickers_are_claimed_as_affected():
     assert models.affected_symbols("Binance will list SOL perpetual") == ("SOLUSDT",)
     assert models.affected_symbols("SEC sues an exchange") == ()

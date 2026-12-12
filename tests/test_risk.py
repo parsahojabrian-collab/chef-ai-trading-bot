@@ -269,3 +269,42 @@ async def test_position_command_without_a_signal_says_so(settings, engine, risk_
     )
     await position_handlers.position_command(update, context)
     assert "سیگنال فعالی" in message.sent[0]
+
+
+
+async def test_position_explains_a_rejected_signal(settings, engine, risk_engine):
+    async with create_session_factory(engine)() as session:
+        await session.execute(
+            text(
+                "INSERT INTO users (id, telegram_id, role) VALUES ('u1', 42, 'user')"
+            )
+        )
+        await session.execute(
+            text(
+                "INSERT INTO signals (id, symbol, direction, status, timeframe, entry_low, entry_high, "
+                "entry_ref, stop_loss, tp1, tp2, gross_rr, net_rr, risk_pct, created_at_ms, "
+                "updated_at_ms, expires_at_ms) VALUES ('sig2', 'BTCUSDT', 'long', 'NO TRADE', '15m', "
+                "98, 100, 100, 96, 101, 105, 0.7, 0.6, 0.5, :now, :now, :expires)"
+            ),
+            {"now": NOW, "expires": NOW + 3_600_000},
+        )
+        await session.commit()
+
+    state = AppState(
+        settings=settings,
+        engine=engine,
+        session_factory=create_session_factory(engine),
+        runtime=Runtime(version="test"),
+        limiter=RateLimiter(100),
+        setting_defaults=default_setting_values(settings),
+        market=FakeMarket(),
+        risk=risk_engine,
+    )
+    message = FakeMessage()
+    update = SimpleNamespace(effective_user=FakeUser(), effective_message=message)
+    context = SimpleNamespace(
+        application=SimpleNamespace(bot_data={STATE_KEY: state}), args=[], user_data={USER_KEY: "u1"}
+    )
+    await position_handlers.position_command(update, context)
+    assert "NO TRADE" in message.sent[0]
+    assert "حجم معنی ندارد" in message.sent[0]

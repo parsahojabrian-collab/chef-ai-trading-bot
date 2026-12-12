@@ -36,14 +36,30 @@ HIGH_IMPACT = {"fed", "cpi", "pce", "nfp"}
 
 # Order matters: the first matching pattern names the item.
 KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("fed", ("fomc", "federal reserve", "federal funds", "powell", "rate decision", "interest rate")),
+    ("fed", ("fomc", "federal funds", "federal open market", "rate decision", "rate cut", "rate hike", "monetary policy", "powell")),
     ("cpi", ("cpi", "consumer price")),
     ("pce", ("pce", "personal consumption")),
     ("nfp", ("nonfarm", "non-farm", "payrolls", "employment situation", "jobless")),
     ("delisting", ("delist", "will remove", "cease trading", "trading suspension")),
     ("listing", ("will list", "will add", "listing", "new perpetual", "launchpool")),
-    ("hack", ("hack", "exploit", "breach", "stolen", "drained")),
-    ("regulation", ("sec ", "lawsuit", "regulat", "approval", "court", "settlement")),
+    ("hack", ("hack", "exploit", "breach", "stolen", "drained", "vulnerability", "private key")),
+    (
+        "regulation",
+        (
+            "sec ",
+            "lawsuit",
+            "regulat",
+            "approval",
+            "court",
+            "settlement",
+            "enforcement",
+            "cftc",
+            "lawmaker",
+            "congress",
+            "legislation",
+            "senate",
+        ),
+    ),
     ("etf", ("etf", "inflow", "outflow", "net flows")),
     ("token_unlock", ("unlock", "vesting", "cliff")),
     ("geopolitics", ("war", "sanction", "tariff", "conflict", "election", "missile")),

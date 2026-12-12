@@ -34,15 +34,18 @@ async def position_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
 
     async with state.session_factory() as session:
         values = await repo.get_settings(session, user_id)
-        signals = await signal_store.open_signals(session, symbol=symbol)
+        signal = await signal_store.latest_signal(session, symbol=symbol)
 
-    signal = next((row for row in signals if row["status"] == "ACTIVE"), None)
-    if signal is None:
-        signal = signals[0] if signals else None
     if signal is None:
         await update.effective_message.reply_text(
-            f"سیگنال فعالی برای {symbol} نیست؛ اول /signal {symbol} را بزن."
+            f"ارزیابی‌ای برای {symbol} ثبت نشده؛ اول /signal {symbol} را بزن."
         )
+        return
+    if str(signal["status"]) == "NO TRADE":
+        await update.effective_message.reply_text(texts.position_no_trade(symbol))
+        return
+    if str(signal["status"]) not in {"WAIT", "ACTIVE"}:
+        await update.effective_message.reply_text(texts.position_no_trade(symbol))
         return
 
     try:

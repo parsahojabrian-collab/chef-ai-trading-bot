@@ -477,3 +477,27 @@ def test_targets_say_when_they_are_only_r_multiples():
     assert candidate is not None
     assert candidate.targets_from_levels is False
     assert candidate.tp1 == pytest.approx(105.0)
+
+
+
+async def test_a_rejected_evaluation_is_kept_for_the_explanation(engine):
+    tight = (
+        Zone("support", 96.0, 98.0, 5, 0),
+        Zone("resistance", 100.5, 101.0, 8, 0),
+    )
+    decision = evaluate(
+        symbol="BTCUSDT",
+        picture=picture(zones=tight),
+        flow=flow(),
+        candles_by_interval=trigger_candles(),
+        price=100.0,
+        at_ms=1_000,
+    )
+    assert decision.status == NO_TRADE
+    async with create_session_factory(engine)() as session:
+        signal_id = await store.insert_signal(session, decision, expires_at_ms=10_000)
+        await session.commit()
+    assert signal_id is not None
+    async with create_session_factory(engine)() as session:
+        latest = await store.latest_signal(session, symbol="BTCUSDT")
+    assert latest is not None and latest["status"] == NO_TRADE

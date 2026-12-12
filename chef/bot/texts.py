@@ -673,7 +673,13 @@ def news_text(
 ) -> str:
     lines = [f"اخبار بازار{f' ({symbol})' if symbol else ''}"]
     if not items:
-        lines.append("خبر تازه‌ای از منابع عمومی در بازه انتخابی نیامد.")
+        if symbol:
+            lines.append(
+                f"خبری با اشاره مستقیم به {symbol} در بازه انتخابی نبود؛ "
+                "/news را بدون فیلتر ببین."
+            )
+        else:
+            lines.append("خبر تازه‌ای از منابع عمومی در بازه انتخابی نیامد.")
     for item in items:
         affected = item.get("affected") or "نامشخص"
         event = item.get("event_at_ms")
@@ -704,3 +710,12 @@ def news_text(
         )
     )
     return "\n".join(lines)
+
+
+
+def position_no_trade(symbol: str) -> str:
+    return (
+        f"آخرین ارزیابی {symbol} وضعیت NO TRADE دارد، پس حجم معنی ندارد.\n"
+        "ستاپ رد شده است؛ با دلیل‌های همان پیام /signal می‌توانی ببینی چه چیزی کم بود. "
+        "اول باید ستاپ به WAIT یا ACTIVE برسد."
+    )

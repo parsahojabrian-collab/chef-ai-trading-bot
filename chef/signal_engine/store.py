@@ -27,7 +27,7 @@ async def insert_signal(
     session: AsyncSession, decision: SignalDecision, *, expires_at_ms: int
 ) -> str | None:
     candidate = decision.candidate
-    if decision.status == NO_TRADE or candidate is None:
+    if candidate is None:
         return None
     signal_id = uuid.uuid4().hex
     await session.execute(
@@ -179,3 +179,18 @@ def candidate_summary(candidate: Candidate | None) -> dict[str, Any]:
         "tp2": candidate.tp2,
         "net_rr": candidate.net_rr,
     }
+
+
+
+async def latest_signal(session: AsyncSession, *, symbol: str) -> dict[str, Any] | None:
+    """The newest evaluation, whatever its status, so /position can explain a rejection."""
+    row = (
+        await session.execute(
+            text(
+                "SELECT id, symbol, direction, status, entry_ref, stop_loss, tp1, net_rr, created_at_ms "
+                "FROM signals WHERE symbol = :symbol ORDER BY created_at_ms DESC LIMIT 1"
+            ),
+            {"symbol": symbol.upper()},
+        )
+    ).mappings().first()
+    return dict(row) if row else None
