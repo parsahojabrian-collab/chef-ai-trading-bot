@@ -19,6 +19,7 @@ from chef.bot import middleware, texts
 from chef.bot.handlers import (
     admin,
     analysis,
+    backtest,
     core,
     flow,
     market,
@@ -100,6 +101,7 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
     signals.register(application)
     position.register(application)
     news.register(application)
+    backtest.register(application)
     settings_cmds.register(application)
     admin.register(application)
     unavailable.register(application)

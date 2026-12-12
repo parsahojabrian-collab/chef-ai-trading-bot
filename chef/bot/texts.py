@@ -23,7 +23,6 @@ GENERIC_ERROR = "خطایی در پردازش درخواست رخ داد. جزئ
 UNKNOWN_COMMAND = "این دستور را نمی‌شناسم. فهرست دستورها: /help"
 
 ENGINE_LINES = (
-    "بک‌تست و پیپر تریدینگ: فاز ۸ — ساخته نشده",
     "اسکن خودکار بازار: فاز ۹ — ساخته نشده",
     "تحلیل‌گر هوشمند: فاز ۱۰ — ساخته نشده",
 )
@@ -57,6 +56,7 @@ def engines(
     signal_status: Mapping[str, Any] | None = None,
     risk_status: Mapping[str, Any] | None = None,
     news_status: Mapping[str, Any] | None = None,
+    backtest_status: Mapping[str, Any] | None = None,
 ) -> list[str]:
     """One line per engine. «فعال» only when the engine really answered."""
     return [
@@ -95,6 +95,13 @@ def engines(
             news_status,
             stamp_key="last_at_ms",
             stamp_label="آخرین دریافت",
+        ),
+        _engine_line(
+            "بک‌تست و پیپر تریدینگ",
+            "فاز ۸",
+            backtest_status,
+            stamp_key="last_at_ms",
+            stamp_label="آخرین اجرا",
         ),
         *ENGINE_LINES,
     ]
@@ -148,6 +155,7 @@ def status_text(
     signals: Mapping[str, Any] | None = None,
     risk: Mapping[str, Any] | None = None,
     news: Mapping[str, Any] | None = None,
+    backtest: Mapping[str, Any] | None = None,
 ) -> str:
     lines = [
         "وضعیت CHEF AI",
@@ -161,7 +169,9 @@ def status_text(
         "",
         "موتورها:",
     ]
-    lines.extend(f"- {line}" for line in engines(market, analysis, derivatives, signals, risk, news))
+    lines.extend(
+        f"- {line}" for line in engines(market, analysis, derivatives, signals, risk, news, backtest)
+    )
     if runtime.last_error:
         lines.extend(("", f"آخرین خطای ثبت‌شده: {runtime.last_error}"))
     lines.extend(("", "وضعیت هر موتور فقط وقتی «فعال» می‌شود که واقعاً کار کند."))
@@ -719,3 +729,88 @@ def position_no_trade(symbol: str) -> str:
         "ستاپ رد شده است؛ با دلیل‌های همان پیام /signal می‌توانی ببینی چه چیزی کم بود. "
         "اول باید ستاپ به WAIT یا ACTIVE برسد."
     )
+
+
+
+def _metrics_line(label: str, value: Any) -> str:
+    if value.trades == 0:
+        return f"{label}: معامله‌ای ثبت نشد"
+    profit_factor = "—" if value.profit_factor is None else f"{value.profit_factor:.2f}"
+    return (
+        f"{label}: {value.trades} معامله | برد {value.win_rate:.1f}٪ | PF {profit_factor} | "
+        f"انتظار {value.expectancy_r:+.2f}R | حداکثر افت {value.max_drawdown_r:.2f}R | "
+        f"ضرر متوالی {value.consecutive_losses}"
+    )
+
+
+def backtest_text(
+    *,
+    symbol: str,
+    interval: str,
+    params: Any,
+    in_sample: Any,
+    out_sample: Any,
+    notes: Sequence[str],
+    status: str,
+    candles: int,
+) -> str:
+    lines = [
+        f"بک‌تست {symbol} {interval} — {params.version}",
+        (
+            f"کندل بسته: {candles} | کارمزد {params.fee_pct:g}٪ هر طرف | "
+            f"اسلیپیج {params.slippage_pct:g}٪ | حد ضرر {params.stop_atr:g}×ATR | "
+            f"تارگت {params.reward_r:g}R"
+        ),
+        _metrics_line("درون‌زمانی", in_sample),
+        _metrics_line("بیرون‌زمانی", out_sample),
+        f"وضعیت استراتژی: {status}",
+    ]
+    if notes:
+        lines.extend(("", "یادداشت:"))
+        lines.extend(f"- {note}" for note in notes)
+    lines.extend(
+        (
+            "",
+            "بدون Lookahead: سیگنال فقط از کندل بسته و ورود از کندل بعدی. "
+            "بدون Survivorship bias: یک نماد ثابت و بدون حذف معاملات بازنده. "
+            "فاندینگ در بک‌تست لحاظ نشده چون داده تاریخی آن در دسترس نیست؛ "
+            "هیچ نتیجه‌ای برای خوش‌آمدن با Win Rate حذف یا دستکاری نشده است.",
+        )
+    )
+    return "\n".join(lines)
+
+
+def paper_text(closed: Sequence[Any]) -> str:
+    if not closed:
+        return "پوزیشن پیپر بازی بسته نشد؛ حد ضرر یا تارگت لمس نشده است."
+    lines = ["پوزیشن‌های پیپر بسته‌شده:"]
+    for row in closed:
+        lines.append(
+            f"- {row['symbol']} {str(row['direction']).upper()} | {row['outcome']} | "
+            f"سود/زیان {float(row['pnl_usd']):+,.2f} USDT ({float(row['net_r']):+.2f}R)"
+        )
+    return "\n".join(lines)
+
+
+def performance_text(stats: Mapping[str, Any]) -> str:
+    if not stats.get("trades"):
+        return "هنوز معامله بسته‌شده‌ای برای ارزیابی ثبت نشده است."
+    profit_factor = stats.get("profit_factor")
+    expectancy = stats.get("expectancy_r")
+    lines = [
+        "ارزیابی عملکرد پیپر",
+        f"معاملات: {stats['trades']} | برد: {stats['wins']} ({stats['win_rate']:.1f}٪)",
+        f"Profit Factor: {'—' if profit_factor is None else f'{profit_factor:.2f}'}",
+        f"Expectancy: {'—' if expectancy is None else f'{expectancy:+.2f}R'}",
+        f"سود/زیان خالص: {stats['net_pnl']:+,.2f} USDT",
+        f"حداکثر افت: {stats['max_drawdown']:,.2f} USDT",
+        f"بیشترین ضرر متوالی: {stats['consecutive_losses']}",
+    ]
+    lines.extend(
+        (
+            "",
+            "این اعداد از معاملات ثبت‌شده محاسبه شده‌اند؛ هیچ معامله بازنده‌ای حذف نشده است. "
+            "Win Rate تنها معیار نیست و بدون تعداد کافی معامله، معنای آماری ندارد.",
+        )
+    )
+    return "\n".join(lines)

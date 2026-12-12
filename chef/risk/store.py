@@ -137,3 +137,32 @@ def summarise(rows: list[Mapping[str, Any]]) -> dict[str, Any]:
         "notional": sum(float(row["notional"]) for row in rows),
         "risk": sum(float(row["risk_amount"]) for row in rows) if rows else 0.0,
     }
+
+
+
+async def close_position(
+    session: AsyncSession, position_id: str, *, pnl: float, closed_at_ms: int
+) -> None:
+    await session.execute(
+        text(
+            "UPDATE risk_positions SET status = 'CLOSED', pnl_usd = :pnl, closed_at_ms = :closed "
+            "WHERE id = :id AND status = 'OPEN'"
+        ),
+        {"pnl": pnl, "closed": closed_at_ms, "id": position_id},
+    )
+
+
+async def closed_positions(
+    session: AsyncSession, telegram_id: int, *, limit: int = 500
+) -> list[dict[str, Any]]:
+    rows = (
+        await session.execute(
+            text(
+                "SELECT id, symbol, direction, entry, stop, risk_amount, pnl_usd, opened_at_ms, "
+                "closed_at_ms FROM risk_positions WHERE telegram_id = :id AND status = 'CLOSED' "
+                "ORDER BY closed_at_ms DESC LIMIT :limit"
+            ),
+            {"id": telegram_id, "limit": limit},
+        )
+    ).mappings().all()
+    return [dict(row) for row in rows]

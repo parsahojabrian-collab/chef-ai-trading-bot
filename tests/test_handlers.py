@@ -202,5 +202,10 @@ def test_application_registers_every_phase1_command(settings, engine):
             if isinstance(handler, CommandHandler):
                 names.update(handler.commands)
 
-    assert {"start", "help", "status", "settings", "risk", "leverage", "balance", "admin", "scan", "flow", "signal", "signals", "position", "news"} <= names
+    expected = {
+        "start", "help", "status", "settings", "risk", "leverage", "balance", "admin",
+        "scan", "flow", "signal", "signals", "position", "news", "backtest", "paper",
+        "performance",
+    }
+    assert expected <= names
     assert len(application.handlers[-1]) == 1  # the gate middleware

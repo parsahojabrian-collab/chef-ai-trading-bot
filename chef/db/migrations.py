@@ -265,6 +265,43 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX IF NOT EXISTS idx_news_items_time ON news_items (published_at_ms)",
         ),
     ),
+    (
+        7,
+        (
+            """
+            CREATE TABLE IF NOT EXISTS backtest_runs (
+                id TEXT PRIMARY KEY,
+                symbol TEXT NOT NULL,
+                interval TEXT NOT NULL,
+                strategy_version TEXT NOT NULL,
+                params TEXT,
+                in_sample TEXT,
+                out_sample TEXT,
+                notes TEXT,
+                status TEXT NOT NULL,
+                created_at_ms BIGINT NOT NULL
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS backtest_trades (
+                id TEXT PRIMARY KEY,
+                run_id TEXT NOT NULL,
+                symbol TEXT NOT NULL,
+                direction TEXT NOT NULL,
+                entry_ms BIGINT NOT NULL,
+                exit_ms BIGINT NOT NULL,
+                entry DOUBLE PRECISION NOT NULL,
+                stop DOUBLE PRECISION NOT NULL,
+                target DOUBLE PRECISION NOT NULL,
+                exit_price DOUBLE PRECISION NOT NULL,
+                outcome TEXT NOT NULL,
+                gross_r DOUBLE PRECISION NOT NULL,
+                net_r DOUBLE PRECISION NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_backtest_trades_run ON backtest_trades (run_id, entry_ms)",
+        ),
+    ),
 )
 
 

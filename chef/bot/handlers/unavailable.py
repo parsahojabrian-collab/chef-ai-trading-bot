@@ -12,8 +12,6 @@ from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandl
 from chef.bot import texts
 
 UNAVAILABLE: dict[str, tuple[int, str]] = {
-    "history": (8, "تاریخچه نتایج و ارزیابی عملکرد در فاز ۸ کامل می‌شود."),
-    "performance": (8, "ارزیابی عملکرد به بک‌تست و ثبت نتایج فاز ۸ نیاز دارد."),
     "scan": (9, "اسکن خودکار بازار و رتبه‌بندی فرصت‌ها در فاز ۹ ساخته می‌شود."),
     "watchlist": (9, "واچ‌لیست همراه با اسکن خودکار در فاز ۹ فعال می‌شود."),
 }

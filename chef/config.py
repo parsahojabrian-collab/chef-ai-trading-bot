@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     news_max_age_hours: int = Field(72, ge=1, le=168)
     news_event_window_minutes: int = Field(90, ge=10, le=1440)
     news_timeout_seconds: float = Field(10.0, gt=0, le=30)
+    backtest_is_fraction: float = Field(0.7, ge=0.5, le=0.9)
+    backtest_min_trades: int = Field(5, ge=3, le=100)
+    backtest_min_candles: int = Field(200, ge=100, le=1000)
+    paper_timeout_hours: int = Field(48, ge=1, le=720)
 
     # Webhook mode: set the public https address (the Cloudflare Worker) and a secret.
     # Left empty the bot uses long polling instead.
