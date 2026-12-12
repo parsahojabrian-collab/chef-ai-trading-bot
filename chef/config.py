@@ -136,7 +136,7 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def _guardrails(self) -> "Settings":
         if self.trade_execution_enabled:
-            raise ValueError("trade_execution_enabled is locked off in phase 1")
+            raise ValueError("trade_execution_enabled is locked off in this version")
         if self.risk_per_trade_default > self.max_risk_per_trade:
             raise ValueError("RISK_PER_TRADE_DEFAULT cannot exceed MAX_RISK_PER_TRADE")
         if bool(self.webhook_base_url) != bool(self.webhook_secret):
