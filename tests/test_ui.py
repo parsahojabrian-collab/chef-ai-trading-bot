@@ -4,13 +4,32 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from telegram.error import BadRequest
+
 from chef.bot import texts, ui
 from chef.bot.handlers import nav
 
 
+class FakeMessage:
+    def __init__(self, error: str | None = None) -> None:
+        self.edited: list[str] = []
+        self.sent: list[str] = []
+        self._error = error
+
+    async def edit_text(self, text: str, **kwargs) -> None:
+        if self._error:
+            raise BadRequest(self._error)
+        self.edited.append(text)
+
+    async def reply_text(self, text: str, **kwargs) -> None:
+        self.sent.append(text)
+
+
 class FakeQuery:
-    def __init__(self, data: str | None) -> None:
+    def __init__(self, data: str | None, message: FakeMessage | None = None) -> None:
         self.data = data
+        self.message = message if message is not None else FakeMessage()
+        self.from_user = SimpleNamespace(id=42)
         self.answered = False
 
     async def answer(self) -> None:
@@ -42,6 +61,10 @@ def test_a_screen_built_from_another_screen_keeps_one_frame():
     assert inner.count(ui.RULE) == 1
 
 
+def test_a_heading_colon_does_not_leak_into_the_title():
+    assert ui.card("سیگنال‌های اخیر:\nبدنه").startswith("<b>سیگنال‌های اخیر</b>\n")
+
+
 def test_every_button_has_its_own_screen_and_route():
     keyboard = ui.menu()
     data = [button.callback_data for row in keyboard.inline_keyboard for button in row]
@@ -55,26 +78,76 @@ def test_a_text_leaves_the_module_as_one_card():
     assert texts.scan_busy().endswith("</b>")
 
 
-async def test_a_button_runs_the_handler_its_command_runs(monkeypatch):
-    calls: list[str] = []
+async def test_a_button_opens_the_screen_it_sits_under(monkeypatch):
+    screens: list[object] = []
 
     async def fake(update, context):
-        calls.append(update.callback_query.data)
+        screens.append(update.effective_message)
+        await update.effective_message.reply_text("<b>صفحه</b>")
 
     monkeypatch.setitem(nav.ROUTES, "HELP", fake)
     query = FakeQuery("nav:HELP")
-    context = SimpleNamespace(args=None, application=SimpleNamespace(bot_data={}))
+    context = SimpleNamespace(args=None)
 
     await nav.navigate(SimpleNamespace(callback_query=query), context)
 
     assert query.answered
-    assert calls == ["nav:HELP"]
+    assert isinstance(screens[0], ui.Screen)
+    assert query.message.edited == ["<b>صفحه</b>"]
+    assert query.message.sent == []
     assert context.args == []
 
 
-async def test_an_unknown_button_answers_and_does_nothing():
+async def test_an_old_screen_is_sent_again_when_it_cannot_be_edited(monkeypatch):
+    async def fake(update, context):
+        await update.effective_message.reply_text("<b>صفحه</b>")
+
+    monkeypatch.setitem(nav.ROUTES, "HELP", fake)
+    query = FakeQuery("nav:HELP", FakeMessage(error="message can't be edited"))
+
+    await nav.navigate(SimpleNamespace(callback_query=query), SimpleNamespace(args=None))
+
+    assert query.message.sent == ["<b>صفحه</b>"]
+
+
+async def test_the_same_screen_again_does_not_post_another_message(monkeypatch):
+    async def fake(update, context):
+        await update.effective_message.reply_text("<b>صفحه</b>")
+
+    monkeypatch.setitem(nav.ROUTES, "HELP", fake)
+    query = FakeQuery("nav:HELP", FakeMessage(error="Message is not modified"))
+
+    await nav.navigate(SimpleNamespace(callback_query=query), SimpleNamespace(args=None))
+
+    assert query.message.sent == []
+
+
+async def test_a_second_part_of_one_screen_is_a_new_message():
+    message = FakeMessage()
+    screen = ui.Screen(message)
+
+    await screen.reply_text("پارت یک")
+    await screen.reply_text("پارت دو")
+
+    assert message.edited == ["پارت یک"]
+    assert message.sent == ["پارت دو"]
+
+
+async def test_an_unknown_button_answers_and_changes_nothing():
     query = FakeQuery("nav:NOT_A_SCREEN")
-    context = SimpleNamespace(args=None, application=SimpleNamespace(bot_data={}))
+    context = SimpleNamespace(args=None)
+
+    await nav.navigate(SimpleNamespace(callback_query=query), context)
+
+    assert query.answered
+    assert query.message.edited == []
+    assert context.args is None
+
+
+async def test_a_click_without_its_message_is_ignored():
+    query = FakeQuery("nav:HELP")
+    query.message = None
+    context = SimpleNamespace(args=None)
 
     await nav.navigate(SimpleNamespace(callback_query=query), context)
 

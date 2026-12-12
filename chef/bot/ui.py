@@ -8,8 +8,10 @@ of bullets and one navigation row.
 from __future__ import annotations
 
 from html import escape
+from typing import Any
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Message
+from telegram.error import BadRequest
 
 RULE = "─" * 16
 MAX_HEADING = 60
@@ -70,3 +72,26 @@ def menu() -> InlineKeyboardMarkup:
             for row in MENU
         ]
     )
+
+
+
+class Screen:
+    """A button replaces the message it sits under instead of stacking another one."""
+
+    def __init__(self, message: Message) -> None:
+        self._message = message
+        self._drawn = False
+
+    async def reply_text(self, text: str, **kwargs: Any) -> None:
+        if self._drawn:
+            # A long answer is sent in parts: only the first one replaces the screen.
+            await self._message.reply_text(text, **kwargs)
+            return
+        self._drawn = True
+        try:
+            await self._message.edit_text(text, **kwargs)
+        except BadRequest as exc:
+            if "not modified" in str(exc).lower():
+                return
+            # A message too old to edit is sent again, so the screen still opens.
+            await self._message.reply_text(text, **kwargs)

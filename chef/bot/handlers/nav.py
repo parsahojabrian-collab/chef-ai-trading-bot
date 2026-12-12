@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from telegram import Update
+from telegram.error import BadRequest
 from telegram.ext import Application, CallbackQueryHandler, ContextTypes
 
+from chef.bot import ui
 from chef.bot.handlers import core, market, news, position, scanner, settings_cmds, signals
 
 ROUTES = {
@@ -21,11 +25,16 @@ ROUTES = {
 
 
 async def navigate(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """A button runs the handler its command runs, with the same state and user."""
+    """A button runs the handler its command runs, and edits the screen in place."""
     query = update.callback_query
     if query is None:
         return
-    await query.answer()
+    try:
+        await query.answer()
+    except BadRequest:  # a click too old for Telegram to answer
+        return
+    if query.message is None:
+        return
     handler = ROUTES.get((query.data or "").partition(":")[2])
     if handler is None:
         return
@@ -35,8 +44,14 @@ async def navigate(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             context.args = []
         except AttributeError:  # a context that does not take an override
             pass
-    await handler(update, context)
+    await handler(
+        SimpleNamespace(
+            effective_message=ui.Screen(query.message), effective_user=query.from_user
+        ),
+        context,
+    )
 
 
 def register(application: Application) -> None:
     application.add_handler(CallbackQueryHandler(navigate, pattern=r"^nav:"))
+
