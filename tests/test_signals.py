@@ -455,3 +455,13 @@ def test_a_short_uses_supply_above_the_price():
     )
     assert decision.candidate is not None
     assert decision.candidate.entry_low == pytest.approx(102.0)
+
+
+
+def test_targets_say_when_they_are_only_r_multiples():
+    decision = evaluate_up()
+    assert decision.candidate is not None
+    assert decision.candidate.targets_from_levels is False
+    assert decision.candidate.tp1 == pytest.approx(
+        decision.candidate.entry_ref - 2 * (decision.candidate.entry_ref - decision.candidate.stop_loss)
+    )

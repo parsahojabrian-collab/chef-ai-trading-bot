@@ -522,6 +522,11 @@ def signal_text(
                 f"TP1: {_price(candidate.tp1)}",
                 f"TP2: {_price(candidate.tp2)}",
                 (
+                    "Targets Source: نواحی مقابل"
+                    if candidate.targets_from_levels
+                    else "Targets Source: ضریب R (ناحیه مقابل وجود نداشت)"
+                ),
+                (
                     f"Risk / Reward: {_rr(candidate.net_rr)} "
                     f"(ناخالص {candidate.gross_rr:.2f}، پس از کارمزد و اسلیپیج)"
                 ),

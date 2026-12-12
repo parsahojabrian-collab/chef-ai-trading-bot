@@ -44,6 +44,7 @@ class Candidate:
     blockers: tuple[str, ...]
     invalidation: tuple[str, ...]
     opposing: str
+    targets_from_levels: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,7 +184,7 @@ def _candidate(
     if risk <= 0:
         return None, ["حد ضرر منطقی تعریف نشد"]
 
-    tp1, tp2 = _targets(direction, picture, entry_ref, risk)
+    tp1, tp2, from_levels = _targets(direction, picture, entry_ref, risk)
     reward = abs(tp1 - entry_ref)
     costs = entry_ref * (TAKER_FEE_RATE * 2 + SLIPPAGE_RATE)
     gross_rr = reward / risk
@@ -219,11 +220,15 @@ def _candidate(
         blockers=tuple(blockers),
         invalidation=picture.invalidation,
         opposing=picture.opposing,
+        targets_from_levels=from_levels,
     )
     return candidate, blockers
 
 
-def _targets(direction: str, picture: Picture, entry_ref: float, risk: float) -> tuple[float, float]:
+def _targets(
+    direction: str, picture: Picture, entry_ref: float, risk: float
+) -> tuple[float, float, bool]:
+    """Targets from the opposite zones when they exist, otherwise plain R multiples."""
     opposite = SHORT_ZONES if direction == "long" else LONG_ZONES
     levels: list[float] = []
     for zone in picture.zones:
@@ -235,12 +240,17 @@ def _targets(direction: str, picture: Picture, entry_ref: float, risk: float) ->
         if direction == "short" and level < entry_ref - risk * 0.25:
             levels.append(level)
     levels.sort(reverse=direction == "short")
-    tp1 = levels[0] if levels else (entry_ref + 2 * risk if direction == "long" else entry_ref - 2 * risk)
-    fallback = tp1 + risk if direction == "long" else tp1 - risk
-    tp2 = levels[1] if len(levels) > 1 else fallback
+    if levels:
+        tp1 = levels[0]
+        tp2 = levels[1] if len(levels) > 1 else (
+            tp1 + risk if direction == "long" else tp1 - risk
+        )
+        if direction == "long":
+            return tp1, max(tp1, tp2), True
+        return tp1, min(tp1, tp2), True
     if direction == "long":
-        return tp1, max(tp1, tp2)
-    return tp1, min(tp1, tp2)
+        return entry_ref + 2 * risk, entry_ref + 3 * risk, False
+    return entry_ref - 2 * risk, entry_ref - 3 * risk, False
 
 
 def _confirmations(
