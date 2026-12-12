@@ -22,7 +22,7 @@ async def session(engine):
 
 
 async def test_migrations_are_idempotent(engine):
-    assert await run_migrations(engine) == 5
+    assert await run_migrations(engine) == 6
 
 
 async def test_user_is_created_once_with_defaults(session):
@@ -69,4 +69,4 @@ async def test_audit_events_are_recorded(session):
 
 async def test_ping_and_schema_version(session):
     assert await repo.ping(session) is True
-    assert await repo.schema_version(session) == 5
+    assert await repo.schema_version(session) == 6

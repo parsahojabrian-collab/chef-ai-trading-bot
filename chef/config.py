@@ -43,6 +43,9 @@ class Settings(BaseSettings):
     risk_fee_pct: float = Field(0.05, ge=0, le=1)
     risk_slippage_pct: float = Field(0.03, ge=0, le=1)
     risk_cooldown_minutes: int = Field(30, ge=0, le=240)
+    news_max_age_hours: int = Field(72, ge=1, le=168)
+    news_event_window_minutes: int = Field(90, ge=10, le=1440)
+    news_timeout_seconds: float = Field(10.0, gt=0, le=30)
 
     # Webhook mode: set the public https address (the Cloudflare Worker) and a secret.
     # Left empty the bot uses long polling instead.

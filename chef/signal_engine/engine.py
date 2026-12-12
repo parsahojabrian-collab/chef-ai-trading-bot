@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from chef.analysis import Picture
 from chef.derivatives import DerivativesSnapshot
@@ -328,3 +328,15 @@ class SignalEngine:
             "last_at_ms": self._last_at_ms,
             "last_error": self._last_error,
         }
+
+
+
+def apply_news(decision: SignalDecision, reasons: Sequence[str]) -> SignalDecision:
+    """A fresh high-impact event stops a setup from being called active."""
+    if not reasons or decision.status != ACTIVE:
+        return decision
+    return replace(
+        decision,
+        status=WAIT,
+        reasons=decision.reasons + tuple(reasons),
+    )

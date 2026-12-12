@@ -22,6 +22,7 @@ from chef.bot.handlers import (
     core,
     flow,
     market,
+    news,
     position,
     settings_cmds,
     signals,
@@ -36,6 +37,7 @@ from chef.db.migrations import run_migrations
 from chef.derivatives import DerivativesService
 from chef.logging_setup import setup_logging
 from chef.market import BinanceFuturesClient, MarketDataService
+from chef.news import NewsService
 from chef.risk import RiskEngine
 from chef.security import RateLimiter
 from chef.services.http_server import HttpServer
@@ -82,6 +84,13 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
         thin_book_usdt=settings.derivatives_thin_book_usdt,
     )
     state.risk = RiskEngine(session_factory=state.session_factory, settings=settings)
+    state.news = NewsService(
+        session_factory=state.session_factory,
+        max_age_hours=settings.news_max_age_hours,
+        event_window_minutes=settings.news_event_window_minutes,
+        timeout_seconds=settings.news_timeout_seconds,
+        proxy=settings.market_proxy_url or None,
+    )
 
     middleware.register(application)
     core.register(application)
@@ -90,6 +99,7 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
     flow.register(application)
     signals.register(application)
     position.register(application)
+    news.register(application)
     settings_cmds.register(application)
     admin.register(application)
     unavailable.register(application)
@@ -138,6 +148,8 @@ async def post_shutdown(application: Application) -> None:
     state = get_state(application)
     if state.http is not None:
         await state.http.stop()
+    if state.news is not None:
+        await state.news.close()
     if state.market is not None:
         await state.market.close()
     await state.engine.dispose()

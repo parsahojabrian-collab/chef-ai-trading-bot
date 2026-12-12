@@ -10,6 +10,7 @@ from chef.signal_engine.engine import (
     Candidate,
     SignalDecision,
     SignalEngine,
+    apply_news,
     evaluate,
 )
 
@@ -23,5 +24,6 @@ __all__ = [
     "SignalDecision",
     "SignalEngine",
     "WAIT",
+    "apply_news",
     "evaluate",
 ]

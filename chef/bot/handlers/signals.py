@@ -10,7 +10,7 @@ from telegram.ext import Application, CommandHandler, ContextTypes
 from chef.bot import texts
 from chef.bot.state import get_state
 from chef.market import MarketError
-from chef.signal_engine import store
+from chef.signal_engine import apply_news, store
 
 logger = logging.getLogger(__name__)
 
@@ -66,6 +66,11 @@ async def signal_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         tracked = await store.track(session, open_rows, candles["15m"], now_ms=snapshot.fetched_at_ms)
         await store.insert_signal(session, decision, expires_at_ms=expires_at)
         await session.commit()
+
+    gate: list[str] = []
+    if state.news is not None:
+        gate = await state.news.gate(now_ms=snapshot.fetched_at_ms)
+    decision = apply_news(decision, gate)
 
     await update.effective_message.reply_text(
         texts.signal_text(decision, snapshot, state.settings, tracked)

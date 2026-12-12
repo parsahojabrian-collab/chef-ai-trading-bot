@@ -8,6 +8,7 @@ from typing import Any
 
 from chef.config import Settings
 from chef.derivatives import book_reading, funding_reading, oi_reading
+from chef.news import KIND_LABELS
 from chef.services.runtime import format_uptime
 from chef.signal_engine import ACTIVE, NO_TRADE, WAIT
 
@@ -22,7 +23,6 @@ GENERIC_ERROR = "خطایی در پردازش درخواست رخ داد. جزئ
 UNKNOWN_COMMAND = "این دستور را نمی‌شناسم. فهرست دستورها: /help"
 
 ENGINE_LINES = (
-    "اخبار و رویدادها: فاز ۷ — ساخته نشده",
     "بک‌تست و پیپر تریدینگ: فاز ۸ — ساخته نشده",
     "اسکن خودکار بازار: فاز ۹ — ساخته نشده",
     "تحلیل‌گر هوشمند: فاز ۱۰ — ساخته نشده",
@@ -56,6 +56,7 @@ def engines(
     derivatives_status: Mapping[str, Any] | None = None,
     signal_status: Mapping[str, Any] | None = None,
     risk_status: Mapping[str, Any] | None = None,
+    news_status: Mapping[str, Any] | None = None,
 ) -> list[str]:
     """One line per engine. «فعال» only when the engine really answered."""
     return [
@@ -87,6 +88,13 @@ def engines(
             risk_status,
             stamp_key="last_at_ms",
             stamp_label="آخرین محاسبه",
+        ),
+        _engine_line(
+            "اخبار و رویدادها",
+            "فاز ۷",
+            news_status,
+            stamp_key="last_at_ms",
+            stamp_label="آخرین دریافت",
         ),
         *ENGINE_LINES,
     ]
@@ -139,6 +147,7 @@ def status_text(
     derivatives: Mapping[str, Any] | None = None,
     signals: Mapping[str, Any] | None = None,
     risk: Mapping[str, Any] | None = None,
+    news: Mapping[str, Any] | None = None,
 ) -> str:
     lines = [
         "وضعیت CHEF AI",
@@ -152,7 +161,7 @@ def status_text(
         "",
         "موتورها:",
     ]
-    lines.extend(f"- {line}" for line in engines(market, analysis, derivatives, signals, risk))
+    lines.extend(f"- {line}" for line in engines(market, analysis, derivatives, signals, risk, news))
     if runtime.last_error:
         lines.extend(("", f"آخرین خطای ثبت‌شده: {runtime.last_error}"))
     lines.extend(("", "وضعیت هر موتور فقط وقتی «فعال» می‌شود که واقعاً کار کند."))
@@ -645,6 +654,53 @@ def position_text(plan: Any, settings: Settings) -> str:
             "",
             "این محاسبه است، نه سفارش؛ ثبت سفارش واقعی در فاز ۱ مجاز نیست. "
             "اهرم جای محاسبه حجم بر اساس ریسک را نمی‌گیرد و حجم هرگز برای جبران ضرر افزایش نمی‌یابد.",
+        )
+    )
+    return "\n".join(lines)
+
+
+
+def news_unavailable(reason: str) -> str:
+    return (
+        "منابع خبری در دسترس نیستند، پس خبری نمایش نمی‌دهم.\n"
+        f"دلیل: {reason}\n"
+        "هیچ خبر قدیمی به‌جای خبر جدید و هیچ خبری بدون منبع نمایش داده نمی‌شود."
+    )
+
+
+def news_text(
+    items: Sequence[Any], *, symbol: str | None, etf_note: str, unlock_note: str
+) -> str:
+    lines = [f"اخبار بازار{f' ({symbol})' if symbol else ''}"]
+    if not items:
+        lines.append("خبر تازه‌ای از منابع عمومی در بازه انتخابی نیامد.")
+    for item in items:
+        affected = item.get("affected") or "نامشخص"
+        event = item.get("event_at_ms")
+        lines.extend(
+            (
+                (
+                    f"- {_format_ms(int(item['published_at_ms']))} | {item['source']} | "
+                    f"{KIND_LABELS.get(str(item['kind']), item['kind'])}"
+                ),
+                f"  {item['title']}",
+                f"  اعتبار منبع: {item['reliability']} | اثر احتمالی: {item['effect']}",
+                f"  ارزهای تحت تأثیر: {affected}",
+                (
+                    f"  زمان وقوع: {_format_ms(int(event))}"
+                    if event is not None
+                    else "  زمان وقوع: در متن خبر اعلام شده و جدا از زمان انتشار است"
+                ),
+            )
+        )
+    lines.extend(
+        (
+            "",
+            f"ETF Flow: {etf_note}",
+            f"Token Unlock: {unlock_note}",
+            "",
+            "هر خبر با زمان انتشار خودش نمایش داده می‌شود و خبر قدیمی به‌جای خبر جدید جا زده نمی‌شود. "
+            "یک خبر به‌تنهایی دستور خرید یا فروش نیست؛ در رویدادهای پرریسک، WAIT یا NO TRADE درست است.",
         )
     )
     return "\n".join(lines)

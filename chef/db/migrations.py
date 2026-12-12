@@ -243,6 +243,28 @@ MIGRATIONS: tuple[tuple[int, tuple[str, ...]], ...] = (
             "CREATE INDEX IF NOT EXISTS idx_risk_positions_user ON risk_positions (telegram_id, status, opened_at_ms)",
         ),
     ),
+    (
+        6,
+        (
+            """
+            CREATE TABLE IF NOT EXISTS news_items (
+                id TEXT PRIMARY KEY,
+                source TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                title TEXT NOT NULL,
+                link TEXT NOT NULL,
+                published_at_ms BIGINT NOT NULL,
+                event_at_ms BIGINT,
+                reliability TEXT NOT NULL,
+                affected TEXT,
+                effect TEXT,
+                relevance DOUBLE PRECISION,
+                fetched_at_ms BIGINT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_news_items_time ON news_items (published_at_ms)",
+        ),
+    ),
 )
 
 
