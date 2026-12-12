@@ -23,8 +23,11 @@ def format_uptime(seconds: int) -> str:
     days, rest = divmod(max(seconds, 0), 86400)
     hours, rest = divmod(rest, 3600)
     minutes = rest // 60
+    parts: list[str] = []
     if days:
-        return f"{days}d {hours}h {minutes}m"
+        parts.append(f"{days} روز")
     if hours:
-        return f"{hours}h {minutes}m"
-    return f"{minutes}m"
+        parts.append(f"{hours} ساعت")
+    if minutes or not parts:
+        parts.append(f"{minutes} دقیقه")
+    return " و ".join(parts)
