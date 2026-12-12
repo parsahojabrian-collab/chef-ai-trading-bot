@@ -13,7 +13,7 @@ import time
 from chef.analysis import TechnicalEngine
 from chef.derivatives import DerivativesService
 from chef.market import MarketDataService, MarketError, MarketSnapshot
-from chef.scanner.models import SCAN_REJECTED, Opportunity, ScanSummary, rank
+from chef.scanner.models import SCAN_REJECTED, Opportunity, ScanSummary
 from chef.signal_engine import ACTIVE, NO_TRADE, WAIT, Evaluation, SignalEngine, evaluate_symbol
 
 logger = logging.getLogger(__name__)
