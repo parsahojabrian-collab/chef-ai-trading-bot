@@ -459,10 +459,21 @@ def test_a_short_uses_supply_above_the_price():
 
 
 def test_targets_say_when_they_are_only_r_multiples():
-    decision = evaluate_up()
-    assert decision.candidate is not None
-    assert decision.candidate.targets_from_levels is False
-    assert decision.candidate.tp1 == pytest.approx(
-        decision.candidate.entry_ref
-        + 2 * (decision.candidate.entry_ref - decision.candidate.stop_loss)
+    with_level = evaluate_up()
+    assert with_level.candidate is not None
+    assert with_level.candidate.targets_from_levels is True
+    assert with_level.candidate.tp1 == pytest.approx(110.0)
+
+    only_demand = (Zone("support", 96.0, 98.0, 5, 0),)
+    decision = evaluate(
+        symbol="BTCUSDT",
+        picture=picture(zones=only_demand),
+        flow=flow(),
+        candles_by_interval=trigger_candles(),
+        price=100.0,
+        at_ms=1_000,
     )
+    candidate = decision.candidate
+    assert candidate is not None
+    assert candidate.targets_from_levels is False
+    assert candidate.tp1 == pytest.approx(105.0)
