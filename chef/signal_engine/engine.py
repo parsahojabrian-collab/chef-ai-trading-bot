@@ -95,7 +95,25 @@ def evaluate(
         )
         return SignalDecision(symbol, NO_TRADE, direction, None, (reason,), at_ms, risk_pct)
 
-    zone = min(usable, key=lambda item: abs(price - _proximal(item, direction)))
+    # A short sells into supply overhead; a long buys demand underneath. A zone the
+    # price has already left behind is not a fresh entry.
+    behind = [
+        zone
+        for zone in usable
+        if (float(zone.high) >= price if direction == "short" else float(zone.low) <= price)
+    ]
+    if not behind:
+        return SignalDecision(
+            symbol,
+            NO_TRADE,
+            direction,
+            None,
+            ("ناحیه معاملاتی در سمت درست قیمت نیست و از آن عبور شده",),
+            at_ms,
+            risk_pct,
+        )
+
+    zone = min(behind, key=lambda item: abs(price - _proximal(item, direction)))
     distance = abs(price - _proximal(zone, direction))
     if distance > atr * MAX_ZONE_DISTANCE_ATR:
         return SignalDecision(

@@ -422,3 +422,36 @@ def test_only_flat_levels_mention_the_missing_zone():
     )
     assert decision.status == NO_TRADE
     assert any("Order Block" in reason or "FVG" in reason for reason in decision.reasons)
+
+
+
+def test_a_zone_the_price_left_behind_is_not_an_entry():
+    passed = (Zone("resistance", 96.0, 98.0, 5, 0),)  # entirely below the price
+    decision = evaluate(
+        symbol="BTCUSDT",
+        picture=picture(bias="down", zones=passed),
+        flow=flow(ratio=0.75),
+        candles_by_interval=trigger_candles("short"),
+        price=100.0,
+        at_ms=1_000,
+    )
+    assert decision.status == NO_TRADE
+    assert any("عبور شده" in reason for reason in decision.reasons)
+
+
+def test_a_short_uses_supply_above_the_price():
+    both = (
+        Zone("resistance", 96.0, 98.0, 5, 0),  # already passed
+        Zone("resistance", 102.0, 104.0, 6, 0),  # supply overhead
+        Zone("support", 90.0, 92.0, 8, 0),
+    )
+    decision = evaluate(
+        symbol="BTCUSDT",
+        picture=picture(bias="down", zones=both),
+        flow=flow(ratio=0.75),
+        candles_by_interval=trigger_candles("short"),
+        price=100.0,
+        at_ms=1_000,
+    )
+    assert decision.candidate is not None
+    assert decision.candidate.entry_low == pytest.approx(102.0)
