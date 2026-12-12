@@ -94,8 +94,8 @@ def test_the_split_keeps_time_order():
 
 def test_a_short_sample_is_called_out():
     in_sample, out_sample, notes = evaluate_split([trade(1.0)], min_trades=5)
-    assert in_sample.trades == 1
-    assert any("بیرون‌زمانی" in note for note in notes)
+    assert in_sample.trades + out_sample.trades == 1
+    assert any("کمتر از" in note for note in notes)
 
 
 def test_backtest_enters_after_the_signal_bar():

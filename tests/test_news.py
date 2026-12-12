@@ -113,7 +113,7 @@ async def test_a_fresh_high_impact_event_blocks(engine):
         await store.upsert_items(session, [item()], fetched_at_ms=NOW)
         await session.commit()
     reasons = await service.gate(now_ms=NOW + 10 * 60_000)
-    assert reasons and any("کلان" in reason for reason in reasons)
+    assert reasons and any("تازه منتشر" in reason for reason in reasons)
     assert await service.gate(now_ms=NOW + 3 * HOUR) == []
     await service.close()
 
@@ -175,7 +175,7 @@ def test_news_text_shows_source_time_and_effect():
 
 def test_only_old_news_says_so():
     text = texts.news_text([], symbol="SOLUSDT", etf_note="ناموجود", unlock_note="ناموجود")
-    assert "خبر تازه‌ای" in text
+    assert "بازه انتخابی" in text
     assert "SOLUSDT" in text
 
 

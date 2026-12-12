@@ -268,7 +268,8 @@ async def test_position_command_without_a_signal_says_so(settings, engine, risk_
         application=SimpleNamespace(bot_data={STATE_KEY: state}), args=[], user_data={}
     )
     await position_handlers.position_command(update, context)
-    assert "سیگنال فعالی" in message.sent[0]
+    assert "ارزیابی‌ای" in message.sent[0]
+    assert "/signal" in message.sent[0]
 
 
 
