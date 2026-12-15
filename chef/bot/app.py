@@ -120,6 +120,8 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
             min_net_rr=settings.signal_min_net_rr,
             min_quote_volume=settings.scan_min_quote_volume,
             max_spread_pct=settings.scan_max_spread_pct,
+            fee_rate=settings.risk_fee_pct / 100,
+            slippage_rate=settings.risk_slippage_pct / 100,
         ),
         market=state.market,
         session_factory=state.session_factory,

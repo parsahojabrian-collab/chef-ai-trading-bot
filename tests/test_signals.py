@@ -480,6 +480,15 @@ def test_targets_say_when_they_are_only_r_multiples():
 
 
 
+def test_the_fee_that_is_configured_is_the_fee_that_is_charged():
+    cheap = evaluate_up(fee_rate=0.0002)
+    dear = evaluate_up(fee_rate=0.02)
+    assert cheap.candidate is not None and dear.candidate is not None
+    assert cheap.candidate.net_rr > dear.candidate.net_rr
+    assert cheap.status == ACTIVE
+    assert dear.status == NO_TRADE
+
+
 async def test_a_rejected_evaluation_is_kept_for_the_explanation(engine):
     tight = (
         Zone("support", 96.0, 98.0, 5, 0),

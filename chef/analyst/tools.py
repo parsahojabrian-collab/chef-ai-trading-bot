@@ -73,6 +73,8 @@ class AnalystTools:
                 symbol=symbol,
                 risk_pct=self._settings.risk_per_trade_default,
                 min_net_rr=self._settings.signal_min_net_rr,
+                fee_rate=self._settings.risk_fee_pct / 100,
+                slippage_rate=self._settings.risk_slippage_pct / 100,
                 tolerate_flow_error=True,
             )
         except MarketError as exc:

@@ -41,6 +41,8 @@ async def signal_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             symbol=raw,
             risk_pct=state.settings.risk_per_trade_default,
             min_net_rr=state.settings.signal_min_net_rr,
+            fee_rate=state.settings.risk_fee_pct / 100,
+            slippage_rate=state.settings.risk_slippage_pct / 100,
         )
     except MarketError as exc:
         logger.warning("signal %s failed: %s", raw, exc)

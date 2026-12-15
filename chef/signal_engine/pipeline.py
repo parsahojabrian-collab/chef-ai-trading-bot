@@ -14,7 +14,13 @@ from chef.analysis import Picture, TechnicalEngine
 from chef.derivatives import DerivativesService, DerivativesSnapshot
 from chef.market import MarketDataService, MarketError, MarketSnapshot
 from chef.market.models import Candle
-from chef.signal_engine.engine import MIN_NET_RR, SignalDecision, SignalEngine
+from chef.signal_engine.engine import (
+    MIN_NET_RR,
+    SLIPPAGE_RATE,
+    TAKER_FEE_RATE,
+    SignalDecision,
+    SignalEngine,
+)
 
 INTERVALS: tuple[str, ...] = ("1d", "4h", "1h", "15m", "5m")
 CANDLE_LIMIT = 200
@@ -44,6 +50,8 @@ async def evaluate_symbol(
     symbol: str,
     risk_pct: float = 0.5,
     min_net_rr: float = MIN_NET_RR,
+    fee_rate: float = TAKER_FEE_RATE,
+    slippage_rate: float = SLIPPAGE_RATE,
     candles_limit: int = CANDLE_LIMIT,
     tolerate_flow_error: bool = False,
 ) -> Evaluation:
@@ -75,6 +83,8 @@ async def evaluate_symbol(
         at_ms=snapshot.fetched_at_ms,
         risk_pct=risk_pct,
         min_net_rr=min_net_rr,
+        fee_rate=fee_rate,
+        slippage_rate=slippage_rate,
     )
     return Evaluation(
         symbol=snapshot.symbol,

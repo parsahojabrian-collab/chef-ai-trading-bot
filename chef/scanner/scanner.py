@@ -14,7 +14,16 @@ from chef.analysis import TechnicalEngine
 from chef.derivatives import DerivativesService
 from chef.market import MarketDataService, MarketError, MarketSnapshot
 from chef.scanner.models import SCAN_REJECTED, Opportunity, ScanSummary
-from chef.signal_engine import ACTIVE, NO_TRADE, WAIT, Evaluation, SignalEngine, evaluate_symbol
+from chef.signal_engine import (
+    ACTIVE,
+    SLIPPAGE_RATE,
+    TAKER_FEE_RATE,
+    NO_TRADE,
+    WAIT,
+    Evaluation,
+    SignalEngine,
+    evaluate_symbol,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +67,8 @@ class MarketScanner:
         min_net_rr: float = 2.0,
         min_quote_volume: float = 50_000_000.0,
         max_spread_pct: float = 0.1,
+        fee_rate: float = TAKER_FEE_RATE,
+        slippage_rate: float = SLIPPAGE_RATE,
     ) -> None:
         self._market = market
         self._derivatives = derivatives
@@ -67,6 +78,8 @@ class MarketScanner:
         self._min_net_rr = min_net_rr
         self._min_quote_volume = min_quote_volume
         self._max_spread_pct = max_spread_pct
+        self._fee_rate = fee_rate
+        self._slippage_rate = slippage_rate
 
     async def scan(self, *, limit: int = 10, now_ms: int | None = None) -> ScanSummary:
         started = now_ms if now_ms is not None else int(time.time() * 1000)
@@ -112,6 +125,8 @@ class MarketScanner:
                 symbol=symbol,
                 risk_pct=self._risk_pct,
                 min_net_rr=self._min_net_rr,
+                fee_rate=self._fee_rate,
+                slippage_rate=self._slippage_rate,
                 tolerate_flow_error=True,
             )
         except MarketError as exc:

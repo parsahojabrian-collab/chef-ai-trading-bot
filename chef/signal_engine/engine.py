@@ -68,6 +68,8 @@ def evaluate(
     at_ms: int,
     risk_pct: float = 0.5,
     min_net_rr: float = MIN_NET_RR,
+    fee_rate: float = TAKER_FEE_RATE,
+    slippage_rate: float = SLIPPAGE_RATE,
 ) -> SignalDecision:
     atr = _atr(picture)
     if atr is None or atr <= 0:
@@ -128,7 +130,16 @@ def evaluate(
         )
 
     candidate, blockers = _candidate(
-        direction, zone, picture, flow, candles_by_interval, price, atr, min_net_rr
+        direction,
+        zone,
+        picture,
+        flow,
+        candles_by_interval,
+        price,
+        atr,
+        min_net_rr,
+        fee_rate=fee_rate,
+        slippage_rate=slippage_rate,
     )
     if candidate is None:
         return SignalDecision(symbol, NO_TRADE, direction, None, tuple(blockers), at_ms, risk_pct)
@@ -169,6 +180,9 @@ def _candidate(
     price: float,
     atr: float,
     min_net_rr: float,
+    *,
+    fee_rate: float = TAKER_FEE_RATE,
+    slippage_rate: float = SLIPPAGE_RATE,
 ) -> tuple[Candidate | None, list[str]]:
     entry_low = float(getattr(zone, "low"))
     entry_high = float(getattr(zone, "high"))
@@ -186,7 +200,7 @@ def _candidate(
 
     tp1, tp2, from_levels = _targets(direction, picture, entry_ref, risk)
     reward = abs(tp1 - entry_ref)
-    costs = entry_ref * (TAKER_FEE_RATE * 2 + SLIPPAGE_RATE)
+    costs = entry_ref * (fee_rate * 2 + slippage_rate)
     gross_rr = reward / risk
     net_rr = (reward - costs) / (risk + costs)
 
@@ -303,6 +317,8 @@ class SignalEngine:
         at_ms: int,
         risk_pct: float = 0.5,
         min_net_rr: float = MIN_NET_RR,
+        fee_rate: float = TAKER_FEE_RATE,
+        slippage_rate: float = SLIPPAGE_RATE,
     ) -> SignalDecision:
         try:
             decision = evaluate(
@@ -314,6 +330,8 @@ class SignalEngine:
                 at_ms=at_ms,
                 risk_pct=risk_pct,
                 min_net_rr=min_net_rr,
+                fee_rate=fee_rate,
+                slippage_rate=slippage_rate,
             )
         except Exception as exc:
             self._last_error = f"{type(exc).__name__}: {exc}"
