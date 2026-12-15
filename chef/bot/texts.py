@@ -468,8 +468,19 @@ def technical_analysis(picture: Any) -> str:
         lines.append(" | ".join(parts))
 
     if picture.zones:
-        lines.extend(("", "نواحی مهم:"))
+        lines.extend(("", "نواحی مهم ۱ ساعته (ورود و تارگت فقط روی همین‌ها):"))
         for zone in picture.zones[:5]:
+            if zone.low == zone.high:
+                lines.append(f"- {ZONE_FA.get(zone.kind, zone.kind)}: {_price(zone.low)}")
+            else:
+                lines.append(
+                    f"- {ZONE_FA.get(zone.kind, zone.kind)}: {_price(zone.low)} تا {_price(zone.high)}"
+                )
+
+    intraday = getattr(picture, "intraday_zones", ())
+    if intraday:
+        lines.extend(("", "نواحی ۱۵ دقیقه (فقط زمینه؛ ورود روی آن‌ها نه):"))
+        for zone in intraday[:3]:
             if zone.low == zone.high:
                 lines.append(f"- {ZONE_FA.get(zone.kind, zone.kind)}: {_price(zone.low)}")
             else:

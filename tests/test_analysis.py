@@ -264,11 +264,27 @@ def test_the_picture_passes_the_mark_price_to_the_zones(monkeypatch):
 
     def fake_zones(candles_by_interval, price, strength):
         seen["price"] = price
-        return ()
+        return (), ()
 
     monkeypatch.setattr("chef.analysis.engine._zones", fake_zones)
     build_picture("BTCUSDT", {"1h": make_candles(rising(40))}, at_ms=0, price=123.45)
     assert seen["price"] == 123.45
+
+
+def test_an_entry_zone_comes_from_the_one_hour_structure():
+    picture = build_picture(
+        "BTCUSDT", {"1h": make_candles(rising(60, step=1.0), interval="1h")}, at_ms=1_000
+    )
+    assert picture.zones
+    assert picture.intraday_zones == ()
+
+
+def test_a_fifteen_minute_zone_is_kept_as_context_only():
+    picture = build_picture(
+        "BTCUSDT", {"15m": make_candles(rising(60, step=1.0), interval="15m")}, at_ms=1_000
+    )
+    assert picture.zones == ()
+    assert picture.intraday_zones
 
 
 

@@ -16,8 +16,8 @@ from chef.market.models import Candle
 ROLES: dict[str, str] = {
     "1d": "bias",
     "4h": "bias",
-    "1h": "structure",
-    "15m": "setup",
+    "1h": "structure and entry",
+    "15m": "context",
     "5m": "confirm",
 }
 
@@ -54,6 +54,9 @@ class Picture:
     opposing: str
     notes: tuple[str, ...]
     at_ms: int
+    # 15m zones are context: their width is smaller than a round-trip cost, so an
+    # entry and a stop inside them could never pay for the fees of phase 5.
+    intraday_zones: tuple[structure.Zone, ...] = ()
 
 
 def _last(values: Sequence[float | None]) -> float | None:
@@ -122,7 +125,10 @@ def build_picture(
     bias, sources = _bias(views, notes)
     # The mark price the user sees decides which side a level sits on.
     reference = price if price is not None else _reference_price(candles_by_interval)
-    zones = _zones(candles_by_interval, reference, strength) if reference is not None else ()
+    if reference is not None:
+        zones, intraday_zones = _zones(candles_by_interval, reference, strength)
+    else:
+        zones, intraday_zones = (), ()
     confirmations, conflicts = _confirmations(views, bias)
     invalidation, opposing = _levels(candles_by_interval, bias, strength)
     return Picture(
@@ -137,6 +143,7 @@ def build_picture(
         opposing=opposing,
         notes=tuple(notes),
         at_ms=at_ms,
+        intraday_zones=intraday_zones,
     )
 
 
@@ -172,14 +179,20 @@ def _reference_price(candles_by_interval: Mapping[str, Sequence[Candle]]) -> flo
 
 def _zones(
     candles_by_interval: Mapping[str, Sequence[Candle]], price: float, strength: int
-) -> tuple[structure.Zone, ...]:
-    """Zones are placed against the current price: a level above it is resistance, below it support."""
-    collected: list[structure.Zone] = []
-    for interval in ("1h", "15m"):
+) -> tuple[tuple[structure.Zone, ...], tuple[structure.Zone, ...]]:
+    """Zones the 1h structure can hold a trade on, and 15m zones kept as context.
+
+    Zones are placed against the current price: a level above it is resistance, below
+    it support. The 1h zones hold the entry, the stop and the target of phase 5; the
+    15m zones are shown for reading the intraday market, never as an entry.
+    """
+    kept: dict[str, list[structure.Zone]] = {"1h": [], "15m": []}
+    for interval in kept:
         candles = list(candles_by_interval.get(interval, []))
         if len(candles) < MIN_CANDLES:
             continue
         points = structure.swings(candles, strength)
+        collected: list[structure.Zone] = []
         collected.extend(structure.imbalances(candles))
         collected.extend(structure.order_blocks(candles, structure.events(candles, points)))
         tolerance = _tolerance(candles)
@@ -195,17 +208,16 @@ def _zones(
                 )
             )
 
-    collected.sort(key=lambda zone: zone.index, reverse=True)
-    kept: list[structure.Zone] = []
-    for zone in _order_zones(collected, price):
-        middle = (zone.low + zone.high) / 2
-        too_close = any(
-            other.kind == zone.kind and abs((other.low + other.high) / 2 - middle) <= price * 0.0015
-            for other in kept
-        )
-        if not too_close:
-            kept.append(zone)
-    return tuple(kept[:10])
+        collected.sort(key=lambda zone: zone.index, reverse=True)
+        for zone in _order_zones(collected, price):
+            middle = (zone.low + zone.high) / 2
+            too_close = any(
+                other.kind == zone.kind and abs((other.low + other.high) / 2 - middle) <= price * 0.0015
+                for other in kept[interval]
+            )
+            if not too_close:
+                kept[interval].append(zone)
+    return tuple(kept["1h"][:10]), tuple(kept["15m"][:10])
 
 
 def _order_zones(zones: Sequence[structure.Zone], price: float) -> list[structure.Zone]:
