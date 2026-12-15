@@ -27,6 +27,7 @@ from chef.scanner.alerts import from_changes, from_scan
 from chef.scanner.scanner import rank_opportunity
 from chef.services.scheduler import PeriodicTask
 from chef.signal_engine import ACTIVE, NO_TRADE, WAIT, Candidate, SignalDecision
+from tests.conftest import ADMIN_ID, TOKEN  # noqa: F401 - keeps the settings fixture importable
 
 
 def candidate(
@@ -391,6 +392,89 @@ async def test_one_alert_is_sent_and_never_repeated(settings, engine):
     await service.scan(deliver=True)
     await service.scan(force=True, deliver=True)
     assert sent == [(42, CONFIRMED)]
+
+
+class OperatorSpec:
+    """The parts of an Evaluation the operator delivery reads: the decision and its snapshot."""
+
+    def __init__(self, decision: SignalDecision, symbol: str = "BTCUSDT") -> None:
+        self.decision = decision
+        self.snapshot = MarketSnapshot(symbol, 100.0, 1_000)
+
+
+async def test_a_new_active_setup_reaches_the_operator_once(settings, engine):
+    sent: list[tuple[int, str]] = []
+
+    async def deliver_signal(telegram_id: int, item: Opportunity) -> None:
+        sent.append((telegram_id, item.symbol))
+
+    summary = ScanSummary(
+        started_at_ms=1_000,
+        finished_at_ms=2_000,
+        scanned=1,
+        opportunities=(
+            Opportunity(
+                symbol="BTCUSDT",
+                status=ACTIVE,
+                direction="long",
+                net_rr=2.4,
+                distance_atr=0.2,
+                confirmations=3,
+                score=7.0,
+                reason="",
+                spec=OperatorSpec(decision("BTCUSDT")),
+            ),
+        ),
+    )
+    service = ScannerService(
+        scanner=StubScanner(summary),
+        market=FakeMarket([]),
+        session_factory=create_session_factory(engine),
+        settings=settings,
+        deliver_signal=deliver_signal,
+    )
+
+    await service.scan(deliver=True)
+    await service.scan(force=True, deliver=True)
+
+    assert sent == [(ADMIN_ID, "BTCUSDT")]
+
+
+async def test_a_waiting_setup_is_not_sent_as_a_signal(settings, engine):
+    sent: list[tuple[int, str]] = []
+
+    async def deliver_signal(telegram_id: int, item: Opportunity) -> None:
+        sent.append((telegram_id, item.symbol))
+
+    summary = ScanSummary(
+        started_at_ms=1_000,
+        finished_at_ms=2_000,
+        scanned=1,
+        opportunities=(
+            Opportunity(
+                symbol="BTCUSDT",
+                status=WAIT,
+                direction="long",
+                net_rr=2.4,
+                distance_atr=0.2,
+                confirmations=3,
+                score=7.0,
+                reason="تأیید ورود روی ۵ دقیقه شکل نگرفته",
+                spec=OperatorSpec(decision("BTCUSDT", status=WAIT)),
+            ),
+        ),
+    )
+    service = ScannerService(
+        scanner=StubScanner(summary),
+        market=FakeMarket([]),
+        session_factory=create_session_factory(engine),
+        settings=settings,
+        deliver_signal=deliver_signal,
+    )
+
+    await service.scan(deliver=True)
+
+    assert sent == []
 
 
 def test_the_scan_report_never_promises_a_result(settings):

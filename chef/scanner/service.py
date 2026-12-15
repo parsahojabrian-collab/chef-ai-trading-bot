@@ -17,13 +17,14 @@ from chef.db import repo
 from chef.market import MarketDataService, MarketError
 from chef.scanner import alerts as alert_rules
 from chef.scanner import store
-from chef.scanner.models import Alert, Opportunity, ScanSummary
+from chef.scanner.models import SIGNAL_SENT, Alert, Opportunity, ScanSummary
 from chef.scanner.scanner import MarketScanner
 from chef.signal_engine import CANDLE_LIMIT, store as signal_store
 
 logger = logging.getLogger(__name__)
 
 Deliver = Callable[[int, Alert], Awaitable[None]]
+DeliverSignal = Callable[[int, Opportunity], Awaitable[None]]
 
 
 class ScanBusy(Exception):
@@ -47,12 +48,14 @@ class ScannerService:
         session_factory: async_sessionmaker[AsyncSession],
         settings: Settings,
         deliver: Deliver | None = None,
+        deliver_signal: DeliverSignal | None = None,
     ) -> None:
         self._scanner = scanner
         self._market = market
         self._session_factory = session_factory
         self._settings = settings
         self._deliver_alert = deliver
+        self._deliver_signal = deliver_signal
         self._lock = asyncio.Lock()
         self._last_started_ms: int | None = None
         self._last_finished_ms: int | None = None
@@ -86,6 +89,7 @@ class ScannerService:
 
             stored = await self._store(summary)
             if deliver:
+                await self._deliver_signals(stored, now_ms=stored.finished_at_ms)
                 await self._deliver(stored, now_ms=stored.finished_at_ms)
             self._last_finished_ms = stored.finished_at_ms
             self._last_scanned = stored.scanned
@@ -178,6 +182,42 @@ class ScannerService:
             decision,
             expires_at_ms=int(decision.at_ms + expires_ms),
         )
+
+    async def _deliver_signals(self, summary: ScanSummary, *, now_ms: int) -> None:
+        """A new ACTIVE setup goes to the operators once, as the full signal."""
+        if self._deliver_signal is None:
+            return
+        for item in summary.active:
+            if item.signal_id is None or item.spec is None:
+                continue
+            for telegram_id in sorted(self._settings.admin_id_set):
+                # Checked before sending, so a repeated scan never repeats the signal.
+                async with self._session_factory() as session:
+                    already = await store.alert_exists(
+                        session,
+                        telegram_id=telegram_id,
+                        symbol=item.symbol,
+                        kind=SIGNAL_SENT,
+                        signal_id=item.signal_id,
+                    )
+                if already:
+                    continue
+                try:
+                    await self._deliver_signal(telegram_id, item)
+                except Exception:
+                    # A failed send is retried by the next scan, because nothing was recorded.
+                    logger.exception("could not send the signal for %s", item.symbol)
+                    continue
+                async with self._session_factory() as session:
+                    await store.record_alert(
+                        session,
+                        telegram_id=telegram_id,
+                        symbol=item.symbol,
+                        kind=SIGNAL_SENT,
+                        signal_id=item.signal_id,
+                        detail="",
+                        at_ms=now_ms,
+                    )
 
     async def _deliver(self, summary: ScanSummary, *, now_ms: int) -> None:
         if self._deliver_alert is None:

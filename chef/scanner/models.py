@@ -13,6 +13,8 @@ CONFIRMED = "CONFIRMED"
 STOP_HIT = "STOP_HIT"
 TP1_HIT = "TP1_HIT"
 EXPIRED = "EXPIRED"
+# The record that a new ACTIVE setup was already sent to the operator.
+SIGNAL_SENT = "SIGNAL_SENT"
 
 ALERT_LABELS: dict[str, str] = {
     NEAR_ENTRY: "نزدیک شدن به ناحیه ورود",
@@ -20,6 +22,7 @@ ALERT_LABELS: dict[str, str] = {
     STOP_HIT: "رسیدن به حد ضرر",
     TP1_HIT: "رسیدن به تارگت اول",
     EXPIRED: "خروج از اعتبار زمانی",
+    SIGNAL_SENT: "سیگنال جدید",
 }
 
 

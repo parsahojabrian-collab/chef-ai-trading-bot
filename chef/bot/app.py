@@ -18,7 +18,7 @@ from telegram.ext import Application, ContextTypes, Defaults
 from chef import __version__
 from chef.analysis import TechnicalEngine
 from chef.analyst import Analyst, AnalystTools
-from chef.bot import middleware, texts
+from chef.bot import middleware, texts, ui
 from chef.bot.handlers import (
     admin,
     analysis,
@@ -46,7 +46,7 @@ from chef.logging_setup import setup_logging
 from chef.market import BinanceFuturesClient, MarketDataService
 from chef.news import NewsService
 from chef.risk import RiskEngine
-from chef.scanner import Alert, MarketScanner, ScannerService
+from chef.scanner import Alert, MarketScanner, Opportunity, ScannerService
 from chef.security import RateLimiter
 from chef.services.http_server import HttpServer
 from chef.services.runtime import Runtime
@@ -125,6 +125,7 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
         session_factory=state.session_factory,
         settings=settings,
         deliver=_alert_sender(application),
+        deliver_signal=_signal_sender(application),
     )
     state.analyst = Analyst(
         tools=AnalystTools(
@@ -167,6 +168,23 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
 def _alert_sender(application: Application):
     async def deliver(telegram_id: int, alert: Alert) -> None:
         await application.bot.send_message(chat_id=telegram_id, text=texts.alert_text(alert))
+
+    return deliver
+
+
+def _signal_sender(application: Application):
+    """A new ACTIVE setup discovered by the scan arrives as the full signal."""
+
+    async def deliver(telegram_id: int, opportunity: Opportunity) -> None:
+        state = get_state(application)
+        spec = opportunity.spec
+        if spec is None or spec.decision is None:
+            return
+        await application.bot.send_message(
+            chat_id=telegram_id,
+            text=texts.signal_text(spec.decision, spec.snapshot, state.settings),
+            reply_markup=ui.menu(),
+        )
 
     return deliver
 
