@@ -25,6 +25,8 @@ logger = logging.getLogger(__name__)
 
 Deliver = Callable[[int, Alert], Awaitable[None]]
 DeliverSignal = Callable[[int, Opportunity], Awaitable[None]]
+# How many rejected symbols the scheduled scan writes to the log with their reason.
+REJECT_LOG_COUNT = 3
 
 
 class ScanBusy(Exception):
@@ -134,6 +136,10 @@ class ScannerService:
                 len(summary.waiting),
                 len(summary.rejected),
             )
+            # The log is the only place an operator sees a scheduled scan, so the first
+            # rejects say in their own words what blocked them.
+            for item in summary.rejected[:REJECT_LOG_COUNT]:
+                logger.info("  rejected %s: %s", item.symbol, item.reason)
 
     def status(self) -> dict[str, Any]:
         return {

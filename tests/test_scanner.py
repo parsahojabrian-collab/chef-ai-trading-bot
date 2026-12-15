@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from dataclasses import replace
 
 import pytest
@@ -15,6 +16,7 @@ from chef.market.models import MarketSnapshot
 from chef.scanner import (
     CONFIRMED,
     NEAR_ENTRY,
+    SCAN_REJECTED,
     STOP_HIT,
     MarketScanner,
     Opportunity,
@@ -475,6 +477,38 @@ async def test_a_waiting_setup_is_not_sent_as_a_signal(settings, engine):
     await service.scan(deliver=True)
 
     assert sent == []
+
+
+async def test_the_scheduled_scan_writes_why_it_rejected(settings, engine, caplog):
+    summary = ScanSummary(
+        started_at_ms=1_000,
+        finished_at_ms=2_000,
+        scanned=1,
+        rejected=(
+            Opportunity(
+                symbol="BTCUSDT",
+                status=SCAN_REJECTED,
+                direction="long",
+                net_rr=None,
+                distance_atr=None,
+                confirmations=0,
+                score=0.0,
+                reason="R:R خالص 0.36 کمتر از 2 است",
+            ),
+        ),
+    )
+    service = ScannerService(
+        scanner=StubScanner(summary),
+        market=FakeMarket([]),
+        session_factory=create_session_factory(engine),
+        settings=settings,
+    )
+
+    with caplog.at_level(logging.INFO):
+        await service.auto_scan()
+
+    assert "scheduled scan: 1 symbols, 0 active, 0 waiting, 1 rejected" in caplog.text
+    assert "rejected BTCUSDT: R:R خالص 0.36 کمتر از 2 است" in caplog.text
 
 
 def test_the_scan_report_never_promises_a_result(settings):
