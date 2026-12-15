@@ -291,6 +291,9 @@ def main() -> int:
         return 2
 
     setup_logging(settings.log_level, secrets=(settings.bot_token, settings.webhook_secret))
+    logger.info(
+        "telegram proxy: %s", "configured" if settings.telegram_proxy else "not configured"
+    )
     if settings.is_production and settings.database_url.startswith("sqlite"):
         logger.warning("production is running on sqlite; set DATABASE_URL to PostgreSQL")
 
@@ -305,10 +308,17 @@ def main() -> int:
         logger.error("Telegram rejected BOT_TOKEN; take the current token from @BotFather")
         return 2
     except (NetworkError, TimedOut) as exc:
+        hint = (
+            "TELEGRAM_PROXY is set but it did not work; check the proxy and retry"
+            if settings.telegram_proxy
+            else "set TELEGRAM_PROXY to a proxy that works here, or run the bot on a host that "
+            "can reach it"
+        )
         logger.error(
-            "cannot reach api.telegram.org: %s. This host has no working outbound route to Telegram: "
-            "set TELEGRAM_PROXY to a proxy that works here, or run the bot on a host that can reach it.",
+            "cannot reach api.telegram.org: %s. This host has no working outbound route to "
+            "Telegram: %s.",
             exc,
+            hint,
         )
         return 3
     return 0
