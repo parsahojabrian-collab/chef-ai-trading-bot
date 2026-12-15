@@ -303,7 +303,11 @@ def main() -> int:
         if settings.webhook_enabled:
             asyncio.run(run_webhook(settings, application))
         else:
-            application.run_polling(allowed_updates=Update.ALL_TYPES)
+            # The bootstrapping calls have no retry by default, and through a proxy the
+            # first getMe can lose a race with the proxy coming up.
+            application.run_polling(
+                allowed_updates=Update.ALL_TYPES, bootstrap_retries=3
+            )
     except InvalidToken:
         logger.error("Telegram rejected BOT_TOKEN; take the current token from @BotFather")
         return 2
