@@ -547,6 +547,40 @@ async def test_the_scheduled_scan_writes_why_it_rejected(settings, engine, caplo
     assert "rejected BTCUSDT: R:R خالص 0.36 کمتر از 2 است" in caplog.text
 
 
+async def test_the_scheduled_scan_line_carries_the_waiting_blocker(settings, engine, caplog):
+    summary = ScanSummary(
+        started_at_ms=1_000,
+        finished_at_ms=2_000,
+        scanned=1,
+        opportunities=(
+            Opportunity(
+                symbol="BTCUSDT",
+                status=WAIT,
+                direction="long",
+                net_rr=2.4,
+                distance_atr=0.2,
+                confirmations=3,
+                score=7.0,
+                reason="تأیید ورود روی ۵ دقیقه شکل نگرفته",
+            ),
+        ),
+    )
+    service = ScannerService(
+        scanner=StubScanner(summary),
+        market=FakeMarket([]),
+        session_factory=create_session_factory(engine),
+        settings=settings,
+    )
+
+    with caplog.at_level(logging.INFO):
+        await service.auto_scan()
+
+    assert (
+        "scheduled scan: 1 symbols, 0 active, 1 waiting, 0 rejected | "
+        "waiting BTCUSDT: تأیید ورود روی ۵ دقیقه شکل نگرفته"
+    ) in caplog.text
+
+
 def test_the_scan_report_never_promises_a_result(settings):
     summary = ScanSummary(
         started_at_ms=1_000, finished_at_ms=2_000, scanned=0, notes=("هیچ نمادی حجم کافی نداشت",)

@@ -131,17 +131,22 @@ class ScannerService:
         except Exception:
             logger.exception("scheduled scan failed")
         else:
+            # The log is the only place an operator sees a scheduled scan, so the reasons
+            # of the waiting and the first rejects ride on the same line as the counts:
+            # a short `tail` still shows why nothing became an active signal.
+            details = [f"waiting {item.symbol}: {item.reason}" for item in summary.waiting]
+            details.extend(
+                f"rejected {item.symbol}: {item.reason}"
+                for item in summary.rejected[:REJECT_LOG_COUNT]
+            )
             logger.info(
-                "scheduled scan: %d symbols, %d active, %d waiting, %d rejected",
+                "scheduled scan: %d symbols, %d active, %d waiting, %d rejected%s",
                 summary.scanned,
                 len(summary.active),
                 len(summary.waiting),
                 len(summary.rejected),
+                f" | {' | '.join(details)}" if details else "",
             )
-            # The log is the only place an operator sees a scheduled scan, so the first
-            # rejects say in their own words what blocked them.
-            for item in summary.rejected[:REJECT_LOG_COUNT]:
-                logger.info("  rejected %s: %s", item.symbol, item.reason)
 
     def status(self) -> dict[str, Any]:
         return {
