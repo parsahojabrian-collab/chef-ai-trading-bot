@@ -25,8 +25,32 @@ logger = logging.getLogger(__name__)
 
 Deliver = Callable[[int, Alert], Awaitable[None]]
 DeliverSignal = Callable[[int, SignalNotice], Awaitable[None]]
-# How many rejected symbols the scheduled scan writes to the log with their reason.
+# How many rejected symbols the scheduled scan writes to the log.
 REJECT_LOG_COUNT = 3
+
+# Persian blocker words and the short code written to the log instead, so a log line
+# stays ASCII and a phone can copy it without mangling the right-to-left text.
+REASON_CODES: tuple[tuple[str, str], ...] = (
+    ("ساختار ۱ ساعت هم‌جهت نیست", "structure_1h"),
+    ("کمتر از دو خانواده", "families_lt_2"),
+    ("مشتقات هم‌جهت نیست", "derivatives"),
+    ("تأیید ورود روی ۵ دقیقه", "trigger_5m"),
+    ("داخل ناحیه ورود نیست", "not_in_entry_zone"),
+    ("دور از ناحیه معاملاتی", "far_from_zone"),
+    ("R:R خالص", "net_rr"),
+    ("R:R ناخالص", "gross_rr"),
+    ("کارمزد", "costs"),
+    ("جهت تایم‌فریم بالاتر", "bias_range"),
+    ("ناحیه معاملاتی", "zone"),
+    ("حد ضرر", "stop"),
+    ("ATR", "atr"),
+)
+
+
+def reason_codes(reason: str) -> str:
+    """The short codes of a blocker; `other` when no known phrase is in it."""
+    codes = [code for fragment, code in REASON_CODES if fragment in reason]
+    return ",".join(codes) if codes else "other"
 
 
 class ScanBusy(Exception):
@@ -134,9 +158,12 @@ class ScannerService:
             # The log is the only place an operator sees a scheduled scan, so the reasons
             # of the waiting and the first rejects ride on the same line as the counts:
             # a short `tail` still shows why nothing became an active signal.
-            details = [f"waiting {item.symbol}: {item.reason}" for item in summary.waiting]
+            details = [
+                f"waiting {item.symbol} [{reason_codes(item.reason)}]"
+                for item in summary.waiting
+            ]
             details.extend(
-                f"rejected {item.symbol}: {item.reason}"
+                f"rejected {item.symbol} [{reason_codes(item.reason)}]"
                 for item in summary.rejected[:REJECT_LOG_COUNT]
             )
             logger.info(

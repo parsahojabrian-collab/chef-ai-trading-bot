@@ -544,7 +544,7 @@ async def test_the_scheduled_scan_writes_why_it_rejected(settings, engine, caplo
         await service.auto_scan()
 
     assert "scheduled scan: 1 symbols, 0 active, 0 waiting, 1 rejected" in caplog.text
-    assert "rejected BTCUSDT: R:R خالص 0.36 کمتر از 2 است" in caplog.text
+    assert "rejected BTCUSDT [net_rr]" in caplog.text
 
 
 async def test_the_scheduled_scan_line_carries_the_waiting_blocker(settings, engine, caplog):
@@ -577,7 +577,7 @@ async def test_the_scheduled_scan_line_carries_the_waiting_blocker(settings, eng
 
     assert (
         "scheduled scan: 1 symbols, 0 active, 1 waiting, 0 rejected | "
-        "waiting BTCUSDT: تأیید ورود روی ۵ دقیقه شکل نگرفته"
+        "waiting BTCUSDT [trigger_5m]"
     ) in caplog.text
 
 
