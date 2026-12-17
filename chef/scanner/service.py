@@ -19,7 +19,7 @@ from chef.scanner import alerts as alert_rules
 from chef.scanner import store
 from chef.scanner.models import SIGNAL_SENT, Alert, Opportunity, ScanSummary, SignalNotice
 from chef.scanner.scanner import MarketScanner
-from chef.signal_engine import CANDLE_LIMIT, apply_news, store as signal_store
+from chef.signal_engine import ACTIVE, CANDLE_LIMIT, apply_news, store as signal_store
 
 logger = logging.getLogger(__name__)
 
