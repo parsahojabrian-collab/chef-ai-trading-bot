@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from chef.market.models import MarketSnapshot
 from chef.signal_engine import ACTIVE, WAIT, Evaluation, SignalDecision
 
 SCAN_REJECTED = "REJECTED"
@@ -67,6 +68,16 @@ class ScanSummary:
     @property
     def waiting(self) -> tuple[Opportunity, ...]:
         return tuple(item for item in self.opportunities if item.status == WAIT)
+
+
+@dataclass(frozen=True, slots=True)
+class SignalNotice:
+    """One ACTIVE setup after the news gate, with what could not be checked."""
+
+    symbol: str
+    decision: SignalDecision
+    snapshot: MarketSnapshot
+    note: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

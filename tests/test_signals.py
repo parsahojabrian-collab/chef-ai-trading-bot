@@ -480,6 +480,19 @@ def test_targets_say_when_they_are_only_r_multiples():
 
 
 
+def test_the_signal_names_the_timeframe_it_was_measured_on(settings):
+    market = type("Market", (), {"fetched_at_ms": 1_000})()
+    text = texts.signal_text(evaluate_up(), market, settings)
+    assert "1h setup and entry / 5m entry confirmation" in text
+
+
+def test_a_signal_says_when_the_news_check_was_incomplete(settings):
+    market = type("Market", (), {"fetched_at_ms": 1_000})()
+    note = "منبع خبری در دسترس نبود (coindesk: HTTP 403)، پس گیت خبر کامل بررسی نشد"
+    text = texts.signal_text(evaluate_up(), market, settings, news_note=note)
+    assert f"News Check: {note}" in text
+
+
 def test_the_fee_that_is_configured_is_the_fee_that_is_charged():
     cheap = evaluate_up(fee_rate=0.0002)
     dear = evaluate_up(fee_rate=0.02)

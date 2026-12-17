@@ -17,14 +17,14 @@ from chef.db import repo
 from chef.market import MarketDataService, MarketError
 from chef.scanner import alerts as alert_rules
 from chef.scanner import store
-from chef.scanner.models import SIGNAL_SENT, Alert, Opportunity, ScanSummary
+from chef.scanner.models import SIGNAL_SENT, Alert, Opportunity, ScanSummary, SignalNotice
 from chef.scanner.scanner import MarketScanner
-from chef.signal_engine import CANDLE_LIMIT, store as signal_store
+from chef.signal_engine import CANDLE_LIMIT, apply_news, store as signal_store
 
 logger = logging.getLogger(__name__)
 
 Deliver = Callable[[int, Alert], Awaitable[None]]
-DeliverSignal = Callable[[int, Opportunity], Awaitable[None]]
+DeliverSignal = Callable[[int, SignalNotice], Awaitable[None]]
 # How many rejected symbols the scheduled scan writes to the log with their reason.
 REJECT_LOG_COUNT = 3
 
@@ -51,6 +51,7 @@ class ScannerService:
         settings: Settings,
         deliver: Deliver | None = None,
         deliver_signal: DeliverSignal | None = None,
+        news: Any = None,
     ) -> None:
         self._scanner = scanner
         self._market = market
@@ -58,6 +59,7 @@ class ScannerService:
         self._settings = settings
         self._deliver_alert = deliver
         self._deliver_signal = deliver_signal
+        self._news = news
         self._lock = asyncio.Lock()
         self._last_started_ms: int | None = None
         self._last_finished_ms: int | None = None
@@ -190,12 +192,31 @@ class ScannerService:
         )
 
     async def _deliver_signals(self, summary: ScanSummary, *, now_ms: int) -> None:
-        """A new ACTIVE setup goes to the operators once, as the full signal."""
+        """A new ACTIVE setup goes to the operators once, as the full signal.
+
+        The news gate runs here too: a signal the manual /signal would demote to WAIT is
+        not sent as an active entry, and a feed that failed is named in the message.
+        """
         if self._deliver_signal is None:
             return
+        gate: tuple[str, ...] = ()
+        news_note: str | None = None
+        if self._news is not None:
+            gate, news_note = await self._news.check(now_ms=now_ms)
+
         for item in summary.active:
             if item.signal_id is None or item.spec is None:
                 continue
+            decision = apply_news(item.spec.decision, gate)
+            if decision.status != ACTIVE:
+                logger.info("%s demoted by the news gate; no active signal is sent", item.symbol)
+                continue
+            notice = SignalNotice(
+                symbol=item.symbol,
+                decision=decision,
+                snapshot=item.spec.snapshot,
+                note=news_note,
+            )
             for telegram_id in sorted(self._settings.admin_id_set):
                 # Checked before sending, so a repeated scan never repeats the signal.
                 async with self._session_factory() as session:
@@ -209,7 +230,7 @@ class ScannerService:
                 if already:
                     continue
                 try:
-                    await self._deliver_signal(telegram_id, item)
+                    await self._deliver_signal(telegram_id, notice)
                 except Exception:
                     # A failed send is retried by the next scan, because nothing was recorded.
                     logger.exception("could not send the signal for %s", item.symbol)

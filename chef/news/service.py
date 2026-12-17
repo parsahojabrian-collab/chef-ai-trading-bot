@@ -122,6 +122,15 @@ class NewsService:
                 reasons.append("خبر هک یا اکسپلویت از منبع رسمی؛ شرایط نامشخص است")
         return reasons[:3]
 
+    async def check(self, *, now_ms: int) -> tuple[tuple[str, ...], str | None]:
+        """Refresh, then the gate reasons; a feed that failed is a note, never a silent pass."""
+        _, failures = await self.refresh(now_ms=now_ms)
+        reasons = tuple(await self.gate(now_ms=now_ms))
+        if not failures:
+            return reasons, None
+        named = "؛ ".join(failures[:3])
+        return reasons, f"منبع خبری در دسترس نبود ({named})، پس گیت خبر کامل بررسی نشد"
+
     def unavailable_notes(self) -> tuple[str, str]:
         return ETF_FLOWS_UNAVAILABLE, TOKEN_UNLOCKS_UNAVAILABLE
 

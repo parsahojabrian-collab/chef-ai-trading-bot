@@ -23,6 +23,7 @@ from chef.scanner import (
     ScannerService,
     ScanSummary,
     ScanTooSoon,
+    SignalNotice,
 )
 from chef.scanner import store
 from chef.scanner.alerts import from_changes, from_scan
@@ -404,32 +405,44 @@ class OperatorSpec:
         self.snapshot = MarketSnapshot(symbol, 100.0, 1_000)
 
 
-async def test_a_new_active_setup_reaches_the_operator_once(settings, engine):
-    sent: list[tuple[int, str]] = []
+class StubNews:
+    def __init__(self, *, reasons: tuple[str, ...] = (), note: str | None = None) -> None:
+        self._reasons = reasons
+        self._note = note
 
-    async def deliver_signal(telegram_id: int, item: Opportunity) -> None:
-        sent.append((telegram_id, item.symbol))
+    async def check(self, *, now_ms: int) -> tuple[tuple[str, ...], str | None]:
+        return self._reasons, self._note
 
-    summary = ScanSummary(
+
+def active_summary(status: str = ACTIVE) -> ScanSummary:
+    return ScanSummary(
         started_at_ms=1_000,
         finished_at_ms=2_000,
         scanned=1,
         opportunities=(
             Opportunity(
                 symbol="BTCUSDT",
-                status=ACTIVE,
+                status=status,
                 direction="long",
                 net_rr=2.4,
                 distance_atr=0.2,
                 confirmations=3,
                 score=7.0,
                 reason="",
-                spec=OperatorSpec(decision("BTCUSDT")),
+                spec=OperatorSpec(decision("BTCUSDT", status=status)),
             ),
         ),
     )
+
+
+async def test_a_new_active_setup_reaches_the_operator_once(settings, engine):
+    sent: list[tuple[int, str]] = []
+
+    async def deliver_signal(telegram_id: int, item: SignalNotice) -> None:
+        sent.append((telegram_id, item.symbol))
+
     service = ScannerService(
-        scanner=StubScanner(summary),
+        scanner=StubScanner(active_summary()),
         market=FakeMarket([]),
         session_factory=create_session_factory(engine),
         settings=settings,
@@ -445,29 +458,11 @@ async def test_a_new_active_setup_reaches_the_operator_once(settings, engine):
 async def test_a_waiting_setup_is_not_sent_as_a_signal(settings, engine):
     sent: list[tuple[int, str]] = []
 
-    async def deliver_signal(telegram_id: int, item: Opportunity) -> None:
+    async def deliver_signal(telegram_id: int, item: SignalNotice) -> None:
         sent.append((telegram_id, item.symbol))
 
-    summary = ScanSummary(
-        started_at_ms=1_000,
-        finished_at_ms=2_000,
-        scanned=1,
-        opportunities=(
-            Opportunity(
-                symbol="BTCUSDT",
-                status=WAIT,
-                direction="long",
-                net_rr=2.4,
-                distance_atr=0.2,
-                confirmations=3,
-                score=7.0,
-                reason="تأیید ورود روی ۵ دقیقه شکل نگرفته",
-                spec=OperatorSpec(decision("BTCUSDT", status=WAIT)),
-            ),
-        ),
-    )
     service = ScannerService(
-        scanner=StubScanner(summary),
+        scanner=StubScanner(active_summary(WAIT)),
         market=FakeMarket([]),
         session_factory=create_session_factory(engine),
         settings=settings,
@@ -477,6 +472,47 @@ async def test_a_waiting_setup_is_not_sent_as_a_signal(settings, engine):
     await service.scan(deliver=True)
 
     assert sent == []
+
+
+async def test_a_news_event_keeps_the_operator_scan_from_being_sent(settings, engine):
+    sent: list[SignalNotice] = []
+
+    async def deliver_signal(telegram_id: int, item: SignalNotice) -> None:
+        sent.append(item)
+
+    service = ScannerService(
+        scanner=StubScanner(active_summary()),
+        market=FakeMarket([]),
+        session_factory=create_session_factory(engine),
+        settings=settings,
+        deliver_signal=deliver_signal,
+        news=StubNews(reasons=("CPI تازه منتشر شده؛ تا آرام شدن نوسان معامله نکن",)),
+    )
+
+    await service.scan(deliver=True)
+
+    assert sent == []
+
+
+async def test_a_failed_news_check_travels_with_the_sent_signal(settings, engine):
+    sent: list[SignalNotice] = []
+    note = "منبع خبری در دسترس نبود (coindesk: HTTP 403)، پس گیت خبر کامل بررسی نشد"
+
+    async def deliver_signal(telegram_id: int, item: SignalNotice) -> None:
+        sent.append(item)
+
+    service = ScannerService(
+        scanner=StubScanner(active_summary()),
+        market=FakeMarket([]),
+        session_factory=create_session_factory(engine),
+        settings=settings,
+        deliver_signal=deliver_signal,
+        news=StubNews(note=note),
+    )
+
+    await service.scan(deliver=True)
+
+    assert [item.note for item in sent] == [note]
 
 
 async def test_the_scheduled_scan_writes_why_it_rejected(settings, engine, caplog):

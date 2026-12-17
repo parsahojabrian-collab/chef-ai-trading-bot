@@ -588,7 +588,12 @@ def _ratio(value: float | None) -> str:
 
 
 def signal_text(
-    decision: Any, market: Any, settings: Settings, tracked: Sequence[Any] = ()
+    decision: Any,
+    market: Any,
+    settings: Settings,
+    tracked: Sequence[Any] = (),
+    *,
+    news_note: str | None = None,
 ) -> str:
     """The standard signal layout; every number comes from the evaluated candidate."""
     direction = decision.direction.upper() if decision.direction else "—"
@@ -597,8 +602,10 @@ def signal_text(
         f"Symbol: {decision.symbol}",
         f"Direction: {direction}",
         f"Status: {decision.status}",
-        "Timeframe: 15m setup / 5m entry",
+        "Timeframe: 1h setup and entry / 5m entry confirmation",
     ]
+    if news_note:
+        lines.append(f"News Check: {news_note}")
     candidate = decision.candidate
     if candidate is not None:
         lines.extend(

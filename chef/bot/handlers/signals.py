@@ -60,13 +60,14 @@ async def signal_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
         await store.insert_signal(session, decision, expires_at_ms=expires_at)
         await session.commit()
 
-    gate: list[str] = []
+    gate: tuple[str, ...] = ()
+    news_note: str | None = None
     if state.news is not None:
-        gate = await state.news.gate(now_ms=spec.at_ms)
+        gate, news_note = await state.news.check(now_ms=spec.at_ms)
     decision = apply_news(decision, gate)
 
     await update.effective_message.reply_text(
-        texts.signal_text(decision, spec.snapshot, state.settings, tracked),
+        texts.signal_text(decision, spec.snapshot, state.settings, tracked, news_note=news_note),
         reply_markup=ui.menu(),
     )
 

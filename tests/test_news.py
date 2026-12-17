@@ -118,6 +118,39 @@ async def test_a_fresh_high_impact_event_blocks(engine):
     await service.close()
 
 
+async def test_a_dead_feed_is_named_and_never_a_silent_pass(engine, monkeypatch):
+    def fail(*args, **kwargs):
+        raise feeds.NewsError("HTTP 403")
+
+    monkeypatch.setattr(feeds, "fetch_text", fail)
+    monkeypatch.setattr(feeds, "fetch_json", fail)
+    service = NewsService(session_factory=create_session_factory(engine))
+
+    reasons, note = await service.check(now_ms=NOW)
+
+    assert reasons == ()
+    assert note is not None and "در دسترس نبود" in note and "HTTP 403" in note
+    await service.close()
+
+
+async def test_a_quiet_feed_window_leaves_the_gate_empty(engine, monkeypatch):
+    async def empty_feed(*args, **kwargs):
+        return '<?xml version="1.0"?><rss version="2.0"><channel><title>Fed</title></channel></rss>'
+
+    async def empty_json(*args, **kwargs):
+        return {}
+
+    monkeypatch.setattr(feeds, "fetch_text", empty_feed)
+    monkeypatch.setattr(feeds, "fetch_json", empty_json)
+    service = NewsService(session_factory=create_session_factory(engine))
+
+    reasons, note = await service.check(now_ms=NOW)
+
+    assert reasons == ()
+    assert note is None
+    await service.close()
+
+
 async def test_an_unofficial_event_does_not_block(engine):
     service = NewsService(session_factory=create_session_factory(engine))
     async with create_session_factory(engine)() as session:

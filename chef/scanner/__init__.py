@@ -13,6 +13,7 @@ from chef.scanner.models import (
     Alert,
     Opportunity,
     ScanSummary,
+    SignalNotice,
 )
 from chef.scanner.scanner import MarketScanner, distance_atr, rank_opportunity
 from chef.scanner.service import ScanBusy, ScannerService, ScanTooSoon
@@ -32,6 +33,7 @@ __all__ = [
     "ScanSummary",
     "ScannerService",
     "ScanTooSoon",
+    "SignalNotice",
     "TP1_HIT",
     "distance_atr",
     "from_changes",

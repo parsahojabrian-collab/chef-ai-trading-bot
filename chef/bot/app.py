@@ -46,7 +46,7 @@ from chef.logging_setup import setup_logging
 from chef.market import BinanceFuturesClient, MarketDataService
 from chef.news import NewsService
 from chef.risk import RiskEngine
-from chef.scanner import Alert, MarketScanner, Opportunity, ScannerService
+from chef.scanner import Alert, MarketScanner, ScannerService, SignalNotice
 from chef.security import RateLimiter
 from chef.services.http_server import HttpServer
 from chef.services.runtime import Runtime
@@ -128,6 +128,7 @@ def build_application(settings: Settings, *, engine: AsyncEngine | None = None) 
         settings=settings,
         deliver=_alert_sender(application),
         deliver_signal=_signal_sender(application),
+        news=state.news,
     )
     state.analyst = Analyst(
         tools=AnalystTools(
@@ -177,14 +178,16 @@ def _alert_sender(application: Application):
 def _signal_sender(application: Application):
     """A new ACTIVE setup discovered by the scan arrives as the full signal."""
 
-    async def deliver(telegram_id: int, opportunity: Opportunity) -> None:
+    async def deliver(telegram_id: int, notice: SignalNotice) -> None:
         state = get_state(application)
-        spec = opportunity.spec
-        if spec is None or spec.decision is None:
-            return
         await application.bot.send_message(
             chat_id=telegram_id,
-            text=texts.signal_text(spec.decision, spec.snapshot, state.settings),
+            text=texts.signal_text(
+                notice.decision,
+                notice.snapshot,
+                state.settings,
+                news_note=notice.note,
+            ),
             reply_markup=ui.menu(),
         )
 
